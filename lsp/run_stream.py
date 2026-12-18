@@ -355,6 +355,26 @@ def subset_masks(ctx: _Ctx) -> dict[str, np.ndarray]:
     return masks
 
 
+def save_predictions(out: Path, dataset: str, state: str, model: str, seed: int, p_te, y_te,
+                     masks: dict[str, np.ndarray]) -> None:
+    """Write test-set probabilities for one model and seed to ``<out>/preds``.
+
+    ``<dataset>_<state>_<model>_s<seed>.npz`` holds ``p`` (float32 probabilities), ``y``
+    (int8 0/1 labels) and one boolean mask ``m_<subset>`` per reported subset. The labels
+    and masks are also written once per dataset and state in ``<dataset>_<state>_y.npz``.
+    """
+    d = out / "preds"
+    d.mkdir(parents=True, exist_ok=True)
+    y8 = np.asarray(y_te).astype(np.int8)
+    arrays = {"p": np.asarray(p_te, dtype=np.float32), "y": y8}
+    for sub, m in masks.items():
+        arrays[f"m_{sub}"] = np.asarray(m, dtype=bool)
+    np.savez_compressed(d / f"{dataset}_{state}_{model}_s{seed}.npz", **arrays)
+    shared = {"y": y8}
+    shared.update({f"m_{sub}": np.asarray(m, dtype=bool) for sub, m in masks.items()})
+    np.savez_compressed(d / f"{dataset}_{state}_y.npz", **shared)
+
+
 def score_rows(ctx: _Ctx, p_va, p_te, masks, dataset, model, hyper, fit_s, val_auc_extra=None):
     y_va = ctx.y01[ctx.va]
     y_te = ctx.y01[ctx.te]
@@ -417,6 +437,8 @@ def run_dataset_seed(dataset, df, n_nodes, seed, model_names, args, out: Path) -
             if STATIC_MODELS.get(name) == "sgcn":
                 hyper["epochs"] = args.sgcn_epochs
         new = score_rows(ctx, p_va, p_te, masks, dataset, name, hyper, fit_s)
+        if getattr(args, "save_preds", False):
+            save_predictions(out, dataset, state, name, seed, p_te, ctx.y01[ctx.te], masks)
         rows += new
         r = new[0]
         LOG.info("RESULT %-16s %-18s seed=%d auc=%.4f macro_f1=%.4f f1_neg=%.4f brier=%.4f "
@@ -463,6 +485,9 @@ def parse_args(argv=None) -> argparse.Namespace:
                    "frozen: state built on training events only, val/test queried without updates")
     p.add_argument("--out", default="results/stream", help="output directory")
     p.add_argument("--sgcn-epochs", type=int, default=200)
+    p.add_argument("--save-preds", action="store_true",
+                   help="save test-set probabilities, labels and subset masks to <out>/preds/ "
+                   "(input for lsp.stats)")
     return p.parse_args(argv)
 
 

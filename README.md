@@ -93,6 +93,8 @@ python -m lsp.run_stream --dataset bitcoin-alpha --models all --seeds 1 --out re
 python -m lsp.run_stream --dataset bitcoin-otc --models all --grid small
 python -m lsp.run_stream --dataset bitcoin-alpha --models all --grid small --state frozen
 python -m lsp.run_stream --dataset bitcoin-otc --models all --grid small --state frozen
+python -m lsp.run_stream --dataset wiki-rfa --models all --seeds 10 --grid small --save-preds --out results/stream/
+python -m lsp.stats --dir results/stream --out results/stream/stats.md
 python -m lsp.diagnostics --dataset bitcoin-otc --windows 20 --out results/stream/
 python -m lsp.synthetic_check --out results/stream/
 python -m lsp.synthetic_check --control --out results/stream/
@@ -138,7 +140,7 @@ Only temporal datasets are accepted (`bitcoin-otc`, `bitcoin-alpha`, `wiki-rfa`,
 Caveats for these numbers:
 
 * Bitcoin ordered pairs never repeat in the stream. SignedEdgeBank is a constant predictor. Reverse-pair memory (`+Rev`) is the only pair channel with signal on bitcoin-alpha.
-* One seed only (seed 0, `--grid small`). Standard deviations are not available yet.
+* The table above is seed 0 (`--grid small`). The 10-seed results (seeds 0–9), with standard deviations, bootstrap CIs and paired tests, are in `results/stream/stats.md`.
 * The frozen-static numbers are a weak baseline. Refitting the same leskovec predictor over time (`leskovec-refit`) recovers most of the gap on bitcoin-alpha (0.472 → 0.799), and STEM-const is still ahead of it on both bitcoin datasets. The STEM family depends on the continuously updated state: in frozen state its AUC falls to 0.46–0.67.
 
 **Diagnostics.** `lsp.diagnostics` cuts the stream into equal-count windows and reports, per window, the STEM core couplings, |J|, positive rate, balanced fraction of closed triangles, and the AUC of the global STEM-const. It writes a CSV and a PNG.
@@ -158,6 +160,7 @@ lsp/stream.py        causal event-stream engine (components, featurize)
 lsp/temporal.py      temporal signed heuristics (logistic regressions on feature subsets)
 lsp/stem.py          STEM family: STEM-const, STEM (time-varying beta), STEM-N
 lsp/run_stream.py    streaming protocol runner
+lsp/stats.py          statistics for the streaming protocol (DeLong, paired bootstrap, Holm, Friedman)
 lsp/diagnostics.py   per-window STEM diagnostics
 lsp/synthetic.py     synthetic signed temporal generator
 lsp/synthetic_check.py  STEM parameter-recovery check

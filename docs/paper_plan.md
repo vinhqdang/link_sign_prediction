@@ -27,9 +27,21 @@ Detailed numbers: `results/stream/summary.md`. Audit of published protocols: `do
    - PolarDSN: the paper text was unreachable, so its protocol cannot be determined.
    - IDP-DSN (SIGIR'26): the static baselines collapse on inductive edges, which is consistent with frozen embeddings (inference). Its headline gain is over PolarDSN, which itself streams.
    - None of the three papers has simple heuristic baselines or an ablation without test-time updates.
-   - **SignDyG (Neurocomputing 2027)** uses the same 70/15/15 chronological split on the full Bitcoin streams, with the same test sizes (3,618 / 5,339), so its sign AUC is directly comparable with ours. Its reported sign AUC is SignDyG 0.811 / 0.896 and TiDFormer 0.795 / 0.881 (Alpha / OTC). Our STEM-const gets 0.839 / 0.910 and STEM-full 0.864 / 0.919 (one seed). SignDyG's re-run of SEMBA gives only 0.512 / 0.706, against SEMBA's self-reported ~0.76 / 0.83.
+   - **SignDyG (Neurocomputing 2027)** uses the same 70/15/15 chronological split on the full Bitcoin streams, with the same test sizes (3,618 / 5,339), so its sign AUC is directly comparable with ours. Its reported sign AUC is SignDyG 0.811 / 0.896 and TiDFormer 0.795 / 0.881 (Alpha / OTC). Our STEM-const gets 0.839 / 0.910 and STEM-full 0.864 / 0.919 (seed 0; 10-seed means 0.846 / 0.910 and 0.865 / 0.919). SignDyG's re-run of SEMBA gives only 0.512 / 0.706, against SEMBA's self-reported ~0.76 / 0.83.
    - PolarDSN's full text does not specify whether static baselines see test-time edges.
 4. **Temperature claim not supported yet.** On the synthetic generator, learned beta(t) correlates with the true rising beta (Spearman 0.76), but a constant-beta control also shows a monotone trend (Spearman -0.83). So the learned temperature conflates temperature with how reliable the feature estimates are as the graph densifies. Before any "cooling" claim, beta(t) needs a redesign: for example, feature-reliability normalisation, or an estimate of temperature from the residual dispersion with features fitted per window.
+
+5. **10 seeds (seeds 0-9, `results/stream/stats.md`).**
+   - Streaming test AUC, mean ± std:
+     - STEM-const 0.846±0.004 / 0.910±0.000 / 0.898±0.000 / 0.739±0.002 (Alpha / OTC / Wiki-RfA / Reddit-body).
+     - STEM-full 0.865 / 0.919 / 0.902 / 0.780.
+     - STEM-N 0.860 / 0.918 / 0.906 / 0.785.
+   - Against STEM-const, STEM-N and STEM-full are significantly better on OTC, Wiki-RfA and Reddit (paired bootstrap, DeLong with Holm correction, p ≤ 0.002). On Alpha only STEM-N is significant (p = 0.003); STEM-full has p = 0.119.
+   - STEM (time-varying beta) ties with STEM-const (|Δ| ≤ 0.002).
+   - STEM-const beats every baseline on every dataset (p < 0.001), except leskovec-refit on Reddit, which is +0.011 ahead.
+   - Friedman over 4 datasets: p < 0.001. The Nemenyi CD of 11.5 ranks is too wide to separate models.
+   - Caveat: the chronological split is fixed, so seeds only vary the stochastic parts (embeddings, MLP, SGCN). The heuristic and Leskovec baselines are deterministic. Real variance needs several chronological cuts (`lsp.splits.chronological_cuts`).
+   - In frozen state the STEM family drops to 0.54 / 0.67 / 0.54, and status-refit leads on Alpha (0.653).
 
 **Consequence for the paper:** lead with the evaluation audit (C2): freshness, heuristics, refit baselines and protocol leaks. Present STEM as a compact, interpretable model with a modest, honestly measured advantage. Next steps: run SEMBA and TGN under our protocol, with and without the same-batch |rating| path, on a Colab GPU.
 
