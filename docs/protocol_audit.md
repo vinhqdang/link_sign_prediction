@@ -168,3 +168,43 @@ The proposed model is confirmed in code to read test-time history, including sig
   - streaming heuristics belong in the comparison.
 
   SEMBA's sign AUROC (0.83 OTC / 0.76 Alpha) is at or below our simple streaming model (0.84–0.91), and about the same as |rating| alone (0.85 / 0.77).
+
+
+---
+
+## Addendum (December 2026): full texts of PolarDSN and SignDyG
+
+### SignDyG
+Wu, L., Wang, Y., Guo, K. *SignDyG: Balance-theoretic evidence encoding for continuous-time dynamic signed graph prediction*. Neurocomputing 712 (2027) 135594. DOI 10.1016/j.neucom.2026.135594. Read in full text.
+
+- **Protocol (Section 4.1, "Reproducibility").** "Data is partitioned chronologically by timestamp into 70%/15%/15% (train/validation/test)". "Static baselines (GCN, SGCN, SiGAT) operate on the aggregated signed graph". The paper does not say whether this aggregated graph includes earlier test events. "SEMBA uses its published implementation". Three seeds; baselines at released default parameters; SignDyG tuned by grid search.
+- **Datasets.** The Bitcoin graphs are evaluated on their full streams, with 3,618 (Alpha) and 5,339 (OTC) test edges (Table 3). These are exactly the test sizes of our 70/15/15 split, so **sign-prediction AUC on Bitcoin is directly comparable** with `results/stream/summary.md`. WikiRfA and Reddit use only the last 20,000 interactions, so those are not comparable.
+- **Sign AUC (Table 4a), Alpha / OTC:**
+
+| Model | Alpha | OTC |
+|---|---|---|
+| SGCN | 0.565 | 0.692 |
+| SiGAT | 0.522 | 0.714 |
+| TGN | 0.560 | 0.698 |
+| SEMBA | 0.512 | 0.706 |
+| DyGFormer | 0.792 | 0.878 |
+| FreeDyG | 0.757 | 0.875 |
+| TiDFormer | 0.795 | 0.881 |
+| SignDyG | 0.811 | 0.896 |
+
+  - Our numbers on the same split, seed 0, streaming state:
+    - STEM-const 0.839 / 0.910, STEM-full 0.864 / 0.919;
+    - leskovec-refit 0.799 / 0.824;
+    - OptRep heuristic 0.684 / 0.840.
+  - A six-feature logistic model with physically interpretable features matches or exceeds every model in that table on both Bitcoin datasets.
+  - Caveats: our results are one seed so far; we batch same-timestamp events, which is conservative for us; AUC does not depend on the threshold.
+- **SEMBA re-run by a third party.** SEMBA's sign AUC in SignDyG (0.512 / 0.706) is far below the numbers SEMBA reports for itself (about 0.76 / 0.83). SignDyG says it used the published implementation. The cause is not stated. The same-batch |rating| path in SEMBA's code (see above) is one candidate. This is not verified.
+- No heuristic baselines and no ablation without test-time history. The null-model analysis (Table 1) is about balance rates, not about prediction.
+
+### PolarDSN
+Kim, Lee & Kim, CIKM 2024, DOI 10.1145/3627673.3679654. Read in full text.
+
+- **Section 5.1:** "We split the edges ... into training (70%), validation (15%), and test (15%) sets based on the timestamp order". "For each set, we randomly sample an equal number of non-existent edges". Transductive, inductive and hybrid settings. Five seeds.
+- **Static baselines (SGCN, SIGAT, SDGNN, SigMaNet):** "To adapt SNE methods to a dynamic setting, we arranged the learning sequence according to the order in which edges occur." Dynamic unsigned baselines get "edge sign as attributes". Details are deferred to an online appendix, which only repeats this sentence. The full text therefore **still does not say whether static baselines see earlier test edges at inference**. Verdict stays CANNOT DETERMINE.
+- **PolarDSN features.** Its temporal-walk features include the weights of historical edges, which are signed ratings on Bitcoin (Section 4, weight feature). This is causal as long as only past edges are walked, which the code audit above confirms.
+- No heuristic baselines and no ablation without test-time history.
