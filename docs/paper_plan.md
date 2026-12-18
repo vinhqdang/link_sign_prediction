@@ -15,6 +15,22 @@ Author: Quang-Vinh Dang (British University Vietnam)
   - Mức độ dự đoán được của dấu cạnh có tương quan với mức cân bằng của mạng không?
 - Paper không bắt buộc nhắm Physica A. Các venue phù hợp gồm IEEE TCSS, Knowledge-Based Systems, Information Sciences, ACM TKDD (tạp chí) và CIKM, WSDM, ASONAM (hội nghị). Physica A vẫn là lựa chọn tốt nếu nhấn mạnh phần vật lý.
 
+## 0. Findings so far (December 2026)
+
+Detailed numbers: `results/stream/summary.md`. Audit of published protocols: `docs/protocol_audit.md`.
+
+1. **Freshness explains most of the streaming gain.** Under the streaming (prequential) protocol, STEM-const reaches test AUC 0.839 / 0.910 / 0.898 on Bitcoin-Alpha / Bitcoin-OTC / Wiki-RfA. Static baselines frozen at the end of training drop to 0.46-0.65 under temporal drift. When the causal state stops being updated during test, STEM itself falls to 0.54 / 0.67. A Leskovec model refit before each of 20 test chunks reaches 0.799 / 0.824 / 0.682.
+2. **What is left as STEM's own advantage over a fairly updated baseline:** about +0.04 on Alpha, +0.09 on OTC, +0.22 on Wiki-RfA. Simple streaming heuristics come close: OptRep (optimism of u + reputation of v) gets 0.84 on OTC and 0.88 on Wiki-RfA, and DecayedStatus gets 0.87 on Wiki-RfA.
+3. **Published protocols.**
+   - SEMBA (CIKM'23) does stream its static baselines on G(t).
+   - In SEMBA's code, the TGN and SEMBA models add the current batch's edges, with |rating| as edge feature, to the attention graph before scoring that batch (`model_wrapper.py`, `update_memory` before `mem2emb`). On the SNAP Bitcoin data, -|rating| alone predicts the sign with AUC 0.852 (OTC) and 0.773 (Alpha), close to SEMBA's reported sign AUROC (0.83 / 0.76). This was checked in the code and the data; its effect on the trained model has not been measured.
+   - PolarDSN: the paper text was unreachable, so its protocol cannot be determined.
+   - IDP-DSN (SIGIR'26): the static baselines collapse on inductive edges, which is consistent with frozen embeddings (inference). Its headline gain is over PolarDSN, which itself streams.
+   - None of the three papers has simple heuristic baselines or an ablation without test-time updates.
+4. **Temperature claim not supported yet.** On the synthetic generator, learned beta(t) correlates with the true rising beta (Spearman 0.76), but a constant-beta control also shows a monotone trend (Spearman -0.83). So the learned temperature conflates temperature with how reliable the feature estimates are as the graph densifies. Before any "cooling" claim, beta(t) needs a redesign: for example, feature-reliability normalisation, or an estimate of temperature from the residual dispersion with features fitted per window.
+
+**Consequence for the paper:** lead with the evaluation audit (C2): freshness, heuristics, refit baselines and protocol leaks. Present STEM as a compact, interpretable model with a modest, honestly measured advantage. Next steps: run SEMBA and TGN under our protocol, with and without the same-batch |rating| path, on a Colab GPU.
+
 ## 1. Contributions
 
 1. **STEM (Signed Temporal Energy Model).** A continuous-time model for directed signed networks that predicts the sign of a new edge u→v at time t from a Boltzmann distribution over σ ∈ {+1, −1}. It unifies:
@@ -123,12 +139,12 @@ Check that STEM recovers the generating J_b and J_s and the T(t) trajectory.
 | Step | Content | Status |
 |---|---|---|
 | 0 | Modernised codebase, static baselines, SGCN, legacy port | in progress |
-| 1 | Causal event-stream engine; chronological 70/15/15 split with transductive/inductive masks; T2 negative sampling | todo |
-| 2 | Temporal signed heuristics (signed EdgeBank, decayed counts, fairness–goodness) | todo |
-| 3 | STEM (numpy, online), then STEM-N (PyTorch) | todo |
-| 4 | Synthetic generators and parameter-recovery experiments | todo |
+| 1 | Causal event-stream engine (`lsp/stream.py`); chronological 70/15/15 split with group-boundary cuts and transductive/inductive/new-pair masks (`lsp/run_stream.py`); T1 done; T2 3-class negative sampling | partial (T1 done; T2 todo) |
+| 2 | Temporal signed heuristics: signed EdgeBank (+Rev), decayed optimism/reputation, decayed balance/status (`lsp/temporal.py`); fairness–goodness with decay | partial (fairness–goodness todo; EdgeBank degenerate on Bitcoin, where no ordered pair repeats) |
+| 3 | STEM (numpy/torch, causal features; `lsp/stem.py`): STEM-const, STEM with time-varying beta, STEM-full, STEM-N; single seed | done for 1 seed (multi-seed and CIs todo) |
+| 4 | Synthetic generator (`lsp/synthetic.py`) and parameter-recovery check (`lsp/synthetic_check.py`) | partial (generator done; recovery bar Spearman > 0.8 not met on the default run) |
 | 5 | Neural baselines (DyGLib, SEMBA) on Colab GPU | todo |
-| 6 | Diagnostics (balance degree, frustration index, structural consistency per window) | todo |
+| 6 | Diagnostics: per-window STEM couplings, balance degree (`lsp/diagnostics.py`); frustration index and null models todo | partial |
 | 7 | Writing | todo |
 
 ## 6. Key references (verified in `literature_review_2026.md` unless noted)

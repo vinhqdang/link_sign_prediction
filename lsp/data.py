@@ -164,6 +164,14 @@ def read_reddit(path: Path) -> pd.DataFrame:
     })
 
 
+def read_synthetic() -> pd.DataFrame:
+    """Default synthetic signed temporal network (lsp.synthetic.generate, seed 0); time = event index."""
+    from .synthetic import generate  # lazy: keeps the data module light
+
+    df, _truth = generate()
+    return df
+
+
 def read_local_csv(path: Path, *, with_year: bool = False) -> pd.DataFrame:
     """Local Epinions / Slashdot / Wikipedia CSVs (unnamed index column, then Trustor,Trustee,Sign[,RES,YEA])."""
     raw = pd.read_csv(path, index_col=0)
@@ -232,6 +240,9 @@ DATASETS: dict[str, Dataset] = {d.name: d for d in [
             "soc-redditHyperlinks-body.tsv", True,
             "Subreddit hyperlinks (LINK_SENTIMENT = sign), source -> target subreddit, time from TIMESTAMP",
             read_reddit),
+    Dataset(name="synthetic", temporal=True,
+            description="Synthetic signed temporal network with known beta(t), J_b, J_s (lsp.synthetic)",
+            read=read_synthetic),
     _local("epinions", "epinions.csv", False,
            "Epinions trust/distrust (local copy); static, time = row order"),
     _local("slashdot", "slashdot.csv", False,

@@ -74,3 +74,43 @@ def finalize_split(train: pd.DataFrame, test: pd.DataFrame, exclude_seen: bool =
         "n_test_dropped_seen": n_dropped,
     }
     return train, test, stats
+
+
+# ---------------------------------------------------------------------------
+# Stream protocol helpers (chronological cuts that respect timestamp batches)
+# ---------------------------------------------------------------------------
+
+def group_boundary(times: np.ndarray, cut: int) -> int:
+    """Move ``cut`` forward until it no longer splits a run of equal timestamps.
+
+    Rows ``[0, cut)`` and ``[cut, n)`` then never share a timestamp.
+    """
+    times = np.asarray(times)
+    n = len(times)
+    cut = min(max(int(cut), 0), n)
+    while 0 < cut < n and times[cut] == times[cut - 1]:
+        cut += 1
+    return cut
+
+
+def chronological_cuts(times: np.ndarray, train_frac: float = 0.7, val_frac: float = 0.15
+                       ) -> tuple[int, int]:
+    """Row cut points (c1, c2): train = [0, c1), val = [c1, c2), test = [c2, n).
+
+    Cut points are taken by row position and moved to timestamp-group boundaries.
+    """
+    if not (0 < train_frac and 0 <= val_frac and train_frac + val_frac < 1):
+        raise ValueError("need 0 < train_frac, 0 <= val_frac and train_frac + val_frac < 1")
+    n = len(times)
+    c1 = group_boundary(times, round(n * train_frac))
+    c2 = group_boundary(times, round(n * (train_frac + val_frac)))
+    return c1, max(c1, c2)
+
+
+def inductive_mask(src: np.ndarray, dst: np.ndarray, train_src: np.ndarray,
+                   train_dst: np.ndarray, n_nodes: int) -> np.ndarray:
+    """True for events whose source OR target never appears in a training event."""
+    seen = np.zeros(int(n_nodes), dtype=bool)
+    seen[np.asarray(train_src, dtype=np.int64)] = True
+    seen[np.asarray(train_dst, dtype=np.int64)] = True
+    return ~(seen[np.asarray(src, dtype=np.int64)] & seen[np.asarray(dst, dtype=np.int64)])

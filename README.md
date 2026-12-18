@@ -84,6 +84,67 @@ Legacy LSTM on the 2017 per-node series:
 python legacy/lstm_time_series.py --max-nodes 200 --epochs 50
 ```
 
+## Streaming protocol and STEM
+
+The streaming protocol (`lsp/run_stream.py`) is the dynamic counterpart of the static benchmark above. It uses a causal event-stream engine (`lsp/stream.py`), temporal signed heuristics (`lsp/temporal.py`) and the STEM family (`lsp/stem.py`). See `docs/paper_plan.md` for the model.
+
+```
+python -m lsp.run_stream --dataset bitcoin-alpha --models all --seeds 1 --out results/stream/ --grid small
+python -m lsp.run_stream --dataset bitcoin-otc --models all --grid small
+python -m lsp.run_stream --dataset bitcoin-alpha --models all --grid small --state frozen
+python -m lsp.run_stream --dataset bitcoin-otc --models all --grid small --state frozen
+python -m lsp.diagnostics --dataset bitcoin-otc --windows 20 --out results/stream/
+python -m lsp.synthetic_check --out results/stream/
+python -m lsp.synthetic_check --control --out results/stream/
+```
+
+Only temporal datasets are accepted (`bitcoin-otc`, `bitcoin-alpha`, `wiki-rfa`, `reddit-body`, plus the `synthetic` generator). Outputs are written to `--out`: `results.csv` (one row per dataset, model, seed, test subset and `state`), `summary.md` (mean ± std over seeds, grouped by state), and `<dataset>_stem_params.json` (fitted J, temperature knots and selected hyperparameters; frozen runs write `<dataset>_frozen_stem_params.json`). `results.csv` also has `val_used_for_es`: True for STEM-N, whose early stopping uses the validation set, so its `val_auc` is optimistic.
+
+**Causal engine.** Events with the same timestamp form a batch. Features for every event in a batch are computed from the state built before that batch, and the state is then updated with the whole batch. The test `tests/test_stream.py::test_causality_*` flips the signs of all later and same-timestamp events and checks that earlier features do not change. The engine has five components: decayed node counters (optimism and reputation), pair memory (last sign and decayed count of the pair and its reverse), decayed signed triad counts over four direction patterns with balance channels, a signed SpringRank status, and a signed spring embedding in 16 dimensions. One bitcoin-otc pass takes about 2 s; reddit-body (287k events) takes about 22 s.
+
+**Protocol.**
+
+* Chronological 70/15/15 split by row position, with cut points moved to timestamp-group boundaries.
+* `--state stream` (default). The whole stream is featurised once per hyperparameter setting. State keeps updating with the true labels during validation and test, after those events are scored (the streaming protocol used by TGN and SEMBA).
+* `--state frozen`. The causal state is built on the training rows only. Validation and test rows are queried at their own times from that fixed state, with no updates (`featurize_frozen` in `lsp/run_stream.py`; the STEM-N embeddings are queried the same way). The grid is selected under the same state mode. No validation or test label enters any feature in this mode.
+* `--grid small` tries tau_frac in {0.05, 0.3, inf} x eta_s in {0.05, 0.2} x eta_x in {0.05, 0.2} and selects by validation AUC of STEM-const. `--grid none` uses tau_frac = 0.3, eta_s = 0.1, eta_x = 0.1.
+* Each model is fitted on training rows, except the refit baselines (below). The threshold maximises validation macro-F1 over 99 quantiles and is applied unchanged to test.
+* Test subsets: `all`, `inductive` (u or v never appears in training), and `new_pair` (u→v not seen before the event). `new_pair` is omitted when it equals `all`, which is the case for both bitcoin datasets, where ordered pairs never repeat. Wiki-rfa keeps it.
+* Static baselines `leskovec-static` and `sgcn-static` are frozen at end of training: fitted once on the training events and never refitted.
+* Refit baselines `leskovec-refit` and `status-refit` refit the lsp.models predictor on all events strictly before each of 20 equal-count chunks of val+test (chunk boundaries moved to timestamp-group boundaries) and predict that chunk. This is the fair counterpart of a model that is updated over time. In frozen state they use training events only, so they equal the static fit.
+
+**Models.** `Majority`, `SignedEdgeBank`, `SignedEdgeBank+Rev`, `Optimism`, `Reputation`, `OptRep`, `DecayedBalance` and `DecayedStatus` are logistic regressions on small feature subsets. `STEM-const` is a logistic regression on the standardised core energy features (balance, status gap, spring term, reciprocity, optimism, reputation). `STEM` adds a time-varying inverse temperature beta(t) = softplus(sum_k b_k(t) w_k) with 8 hat functions over the training span, fitted with L-BFGS. `STEM-full` is a logistic regression on all causal features. `STEM-N` is a residual MLP (2 x 64, ReLU, dropout 0.1) on causal features and spring embeddings, with the STEM-const logit as a fixed offset.
+
+**Test AUC (`all` subset, seed 0, small grid; `results/stream/summary.md` has all metrics):**
+
+| model | bitcoin-alpha stream | bitcoin-alpha frozen | bitcoin-otc stream | bitcoin-otc frozen |
+|---|---|---|---|---|
+| Majority / SignedEdgeBank | 0.500 | 0.500 | 0.500 | 0.500 |
+| SignedEdgeBank+Rev | 0.502 | 0.518 | 0.678 | 0.491 |
+| Optimism | 0.387 | 0.376 | 0.698 | 0.399 |
+| Reputation | 0.676 | 0.474 | 0.808 | 0.618 |
+| OptRep | 0.684 | 0.434 | 0.840 | 0.527 |
+| DecayedBalance | 0.612 | 0.445 | 0.760 | 0.512 |
+| DecayedStatus | 0.692 | 0.476 | 0.624 | 0.629 |
+| STEM-const | 0.839 | 0.537 | 0.910 | 0.667 |
+| STEM | 0.842 | 0.531 | 0.908 | 0.672 |
+| STEM-full | 0.864 | 0.487 | 0.919 | 0.615 |
+| STEM-N | 0.860 | 0.464 | 0.916 | 0.633 |
+| leskovec-static (frozen at end of training) | 0.472 | 0.472 | 0.644 | 0.644 |
+| sgcn-static (frozen at end of training) | 0.462 | 0.462 | 0.646 | 0.646 |
+| leskovec-refit | 0.799 | 0.472 | 0.824 | 0.644 |
+| status-refit | 0.698 | 0.653 | 0.693 | 0.650 |
+
+Caveats for these numbers:
+
+* Bitcoin ordered pairs never repeat in the stream. SignedEdgeBank is a constant predictor. Reverse-pair memory (`+Rev`) is the only pair channel with signal on bitcoin-alpha.
+* One seed only (seed 0, `--grid small`). Standard deviations are not available yet.
+* The frozen-static numbers are a weak baseline. Refitting the same leskovec predictor over time (`leskovec-refit`) recovers most of the gap on bitcoin-alpha (0.472 → 0.799), and STEM-const is still ahead of it on both bitcoin datasets. The STEM family depends on the continuously updated state: in frozen state its AUC falls to 0.46–0.67.
+
+**Diagnostics.** `lsp.diagnostics` cuts the stream into equal-count windows and reports, per window, the STEM core couplings, |J|, positive rate, balanced fraction of closed triangles, and the AUC of the global STEM-const. It writes a CSV and a PNG.
+
+**Synthetic recovery.** `lsp.synthetic` generates a signed temporal network with known rank, balance and beta(t). `lsp.synthetic_check` runs STEM on it and compares the learned knots with the truth. The main run (beta rising 0.5 → 3.0) gives Spearman(learned, true beta) = 0.762, below the 0.8 threshold, with positive J_b and J_s. The control run (beta constant at 1.5) gives Spearman(learned beta, knot index) = −0.833, so the learned temperature drifts over time even when the truth is constant, and the control check does not pass (threshold |ρ| < 0.5). The learned beta trend therefore cannot be read as recovery of the true beta(t) on this generator. Both runs are stored in `results/stream/synthetic_stem_check.json` under `main` and `control`.
+
 ## Layout
 
 ```
@@ -93,6 +154,13 @@ lsp/graph.py         sparse signed adjacency helpers
 lsp/metrics.py       evaluation metrics
 lsp/models/          model implementations and registry
 lsp/run.py           command-line benchmark runner
+lsp/stream.py        causal event-stream engine (components, featurize)
+lsp/temporal.py      temporal signed heuristics (logistic regressions on feature subsets)
+lsp/stem.py          STEM family: STEM-const, STEM (time-varying beta), STEM-N
+lsp/run_stream.py    streaming protocol runner
+lsp/diagnostics.py   per-window STEM diagnostics
+lsp/synthetic.py     synthetic signed temporal generator
+lsp/synthetic_check.py  STEM parameter-recovery check
 legacy/              2017 LSTM ported to PyTorch
 tests/               pytest suite (synthetic graphs, no network)
 ```
