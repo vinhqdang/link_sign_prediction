@@ -1,0 +1,53 @@
+# Results (mean ± std over seeds)
+
+| dataset | split | model | seeds | AUC | macro-F1 | F1 (neg) | fit s |
+|---|---|---|---|---|---|---|---|
+| bitcoin-alpha | temporal | majority | 1 | 0.500 ± – | 0.466 ± – | 0.000 ± – | 0.0 |
+| bitcoin-alpha | temporal | status | 1 | 0.682 ± – | 0.655 ± – | 0.375 ± – | 0.0 |
+| bitcoin-alpha | temporal | balance | 1 | 0.482 ± – | 0.466 ± – | 0.000 ± – | 0.0 |
+| bitcoin-alpha | temporal | trust | 1 | 0.536 ± – | 0.466 ± – | 0.000 ± – | 0.1 |
+| bitcoin-alpha | temporal | leskovec | 1 | 0.578 ± – | 0.509 ± – | 0.084 ± – | 0.2 |
+| bitcoin-alpha | temporal | random-walk | 1 | 0.604 ± – | 0.527 ± – | 0.119 ± – | 5.5 |
+| bitcoin-alpha | temporal | sgcn | 1 | 0.574 ± – | 0.524 ± – | 0.191 ± – | 135.6 |
+| bitcoin-otc | temporal | majority | 1 | 0.500 ± – | 0.458 ± – | 0.000 ± – | 0.0 |
+| bitcoin-otc | temporal | status | 1 | 0.659 ± – | 0.616 ± – | 0.323 ± – | 0.0 |
+| bitcoin-otc | temporal | balance | 1 | 0.557 ± – | 0.461 ± – | 0.005 ± – | 0.0 |
+| bitcoin-otc | temporal | trust | 1 | 0.554 ± – | 0.458 ± – | 0.000 ± – | 0.2 |
+| bitcoin-otc | temporal | leskovec | 1 | 0.733 ± – | 0.502 ± – | 0.085 ± – | 0.6 |
+| bitcoin-otc | temporal | random-walk | 1 | 0.669 ± – | 0.514 ± – | 0.112 ± – | 8.1 |
+| bitcoin-otc | temporal | sgcn | 1 | 0.710 ± – | 0.622 ± – | 0.393 ± – | 130.5 |
+| epinions | random | majority | 1 | 0.500 ± – | 0.460 ± – | 0.000 ± – | 0.0 |
+| epinions | random | status | 1 | 0.827 ± – | 0.702 ± – | 0.523 ± – | 0.0 |
+| epinions | random | balance | 1 | 0.844 ± – | 0.585 ± – | 0.240 ± – | 0.1 |
+| epinions | random | trust | 1 | 0.657 ± – | 0.461 ± – | 0.001 ± – | 12.7 |
+| epinions | random | leskovec | 1 | 0.968 ± – | 0.894 ± – | 0.817 ± – | 4.0 |
+| epinions | random | random-walk | 1 | 0.960 ± – | 0.879 ± – | 0.791 ± – | 345.0 |
+| epinions | random | sgcn | 1 | 0.955 ± – | 0.862 ± – | 0.765 ± – | 878.7 |
+| reddit-body | temporal | majority | 1 | 0.500 ± – | 0.481 ± – | 0.000 ± – | 0.0 |
+| reddit-body | temporal | status | 1 | 0.427 ± – | 0.495 ± – | 0.100 ± – | 0.0 |
+| reddit-body | temporal | balance | 1 | 0.463 ± – | 0.481 ± – | 0.000 ± – | 0.0 |
+| reddit-body | temporal | trust | 1 | 0.511 ± – | 0.481 ± – | 0.000 ± – | 1.8 |
+| reddit-body | temporal | leskovec | 1 | 0.706 ± – | 0.490 ± – | 0.017 ± – | 2.4 |
+| reddit-body | temporal | random-walk | 1 | 0.717 ± – | 0.486 ± – | 0.010 ± – | 74.9 |
+| reddit-body | temporal | sgcn | 1 | 0.576 ± – | 0.534 ± – | 0.142 ± – | 197.8 |
+| slashdot | random | majority | 1 | 0.500 ± – | 0.436 ± – | 0.000 ± – | 0.0 |
+| slashdot | random | status | 1 | 0.750 ± – | 0.686 ± – | 0.512 ± – | 0.0 |
+| slashdot | random | balance | 1 | 0.696 ± – | 0.494 ± – | 0.110 ± – | 0.1 |
+| slashdot | random | trust | 1 | 0.601 ± – | 0.437 ± – | 0.000 ± – | 6.8 |
+| slashdot | random | leskovec | 1 | 0.926 ± – | 0.814 ± – | 0.704 ± – | 3.0 |
+| slashdot | random | random-walk | 1 | 0.920 ± – | 0.811 ± – | 0.704 ± – | 206.3 |
+| slashdot | random | sgcn | 1 | 0.881 ± – | 0.777 ± – | 0.659 ± – | 510.8 |
+| wiki-rfa | temporal | majority | 1 | 0.500 ± – | 0.432 ± – | 0.000 ± – | 0.0 |
+| wiki-rfa | temporal | status | 1 | 0.552 ± – | 0.518 ± – | 0.233 ± – | 0.0 |
+| wiki-rfa | temporal | balance | 1 | 0.519 ± – | 0.440 ± – | 0.017 ± – | 0.0 |
+| wiki-rfa | temporal | trust | 1 | 0.503 ± – | 0.432 ± – | 0.000 ± – | 1.0 |
+| wiki-rfa | temporal | leskovec | 1 | 0.602 ± – | 0.414 ± – | 0.400 ± – | 2.7 |
+| wiki-rfa | temporal | random-walk | 1 | 0.552 ± – | 0.550 ± – | 0.351 ± – | 20.8 |
+| wiki-rfa | temporal | sgcn | 1 | 0.541 ± – | 0.507 ± – | 0.314 ± – | 103.9 |
+| wikipedia-legacy | temporal | majority | 1 | 0.500 ± – | 0.417 ± – | 0.000 ± – | 0.0 |
+| wikipedia-legacy | temporal | status | 1 | 0.515 ± – | 0.520 ± – | 0.268 ± – | 0.0 |
+| wikipedia-legacy | temporal | balance | 1 | 0.513 ± – | 0.429 ± – | 0.024 ± – | 0.0 |
+| wikipedia-legacy | temporal | trust | 1 | 0.503 ± – | 0.417 ± – | 0.000 ± – | 1.1 |
+| wikipedia-legacy | temporal | leskovec | 1 | 0.600 ± – | 0.463 ± – | 0.436 ± – | 2.8 |
+| wikipedia-legacy | temporal | random-walk | 1 | 0.595 ± – | 0.589 ± – | 0.429 ± – | 21.3 |
+| wikipedia-legacy | temporal | sgcn | 1 | 0.529 ± – | 0.521 ± – | 0.357 ± – | 101.9 |
