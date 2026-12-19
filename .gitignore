@@ -95,3 +95,6 @@ results/*.json
 results/stream/preds/
 .pytest_cache
 results/stream/logs/
+
+# SignDyG precomputed sequences
+data/cache/
