@@ -98,3 +98,9 @@ results/stream/logs/
 
 # SignDyG precomputed sequences
 data/cache/
+
+# external baselines (authors code, fetched by scripts/fetch_ext.sh)
+third_party_ext/
+results/cuts/preds/
+results/cuts/logs/
+results/cuts/.lock
