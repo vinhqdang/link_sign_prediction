@@ -24,11 +24,15 @@ here. What this adapter changes, and why:
   scored, as the authors' eval loop does. Validation updates are removed again before the next
   training epoch, so validation events never enter training, and the final test pass starts from
   the best training state (the same handling as the TGN branch of ``lsp.dyg_sign``).
-* Loss. The authors train a 3-way edge classifier (negative, positive, null edge) with
-  cross-entropy on sampled null edges. The protocol is sign prediction, so only the sign head
-  is used: the logit is ``logit_pos - logit_neg`` and the loss is BCE with ``pos_weight`` as in
-  ``lsp.dyg_sign``. The null class and its negative sampling are dropped. The authors'
-  orthogonality regulariser (``orth_lambda = 0.1``) stays.
+* Loss. The authors' objective (``trainer.py``): 3-way cross-entropy (negative, positive, null
+  edge) on the batch plus as many sampled null edges, with their class weights, plus the
+  orthogonality regulariser (``orth_lambda = 0.1``). The score is the sign logit
+  ``logit_pos - logit_neg``. A binary sign BCE (as in ``lsp.dyg_sign``) was tried first; it
+  stayed at the constant predictor for several epochs and then overfitted, with the same
+  chronological val/test gap, so the authors' objective is kept.
+* Hop times. ``sample_walks`` stores walk times in float32; a hop a few seconds before the
+  query can round to after it and the time encoder's log1p then yields -inf/NaN. Relative walk
+  times are clamped at zero (the adapter's finder).
 * Batch size 200 (the protocol's batching) instead of the authors' 64.
 * Optimiser, learning rate, weight decay, epochs, patience and model sizes are the authors'
   defaults (``main.py``): AdamW lr 1e-3 with weight decay 1e-3, emb_dim 64, hidden_dim 64,
@@ -45,6 +49,7 @@ from functools import lru_cache
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 
 from lsp.ext.common import require_checkout, run_cli
 
@@ -89,6 +94,21 @@ def _finder_class():
         def get_candidates(self, nid, cutoff_time, cutoff_idx):
             return super().get_candidates(nid, float(cutoff_time), None)
 
+        def get_random_walk_context(self, *args, **kwargs):
+            """The authors' walks, with relative times clamped at zero.
+
+            ``sample_walks`` stores hop times in float32 (data.py), whose spacing is 8-16 s at
+            the stream-relative times here. A hop event a few seconds before the query can then
+            round to a time after it, giving a small negative relative time, and the time
+            encoder's log1p turns -1 into -inf and anything below into NaN. The true relative
+            time is positive (every candidate is strictly earlier), so zero is the closest
+            representable value.
+            """
+            out = super().get_random_walk_context(*args, **kwargs)
+            if out[1] is None:
+                return out
+            return (out[0], out[1].clamp(min=0.0), *out[2:])
+
     return _StreamNeighborFinder
 
 
@@ -97,6 +117,7 @@ class IDPAdapter:
 
     lr = AUTHOR_DEFAULTS["lr"]
     aux_weight = AUTHOR_DEFAULTS["orth_lambda"]
+    loss_name = "authors' 3-way CE with sampled null edges + orth"
 
     def __init__(self, g: dict, n_nodes: int, device: str, args, dataset: str, seed: int):
         _, IDP_DSN = _authors()
@@ -108,6 +129,8 @@ class IDPAdapter:
                       "node_ids": "1-based", "time_origin": "stream start"}
         self.device = device
         self.eval_seed = 1000 + seed
+        self._neg_rng = np.random.default_rng(seed)
+        self._neg_pool = None
         self.finder = _finder_class()(
             g["src"], g["dst"], g["times"], g["sign"], g["weight"], g["edge_ids"], n_nodes,
             seed=seed, sample_strategy=AUTHOR_DEFAULTS["sample_strategy"],
@@ -146,6 +169,36 @@ class IDPAdapter:
         out, orth = self.module(src, dst, ts, sign, weight, eidx, self.finder)
         return out[:, 1] - out[:, 0], orth
 
+    def train_loss(self, g: dict, a: int, b: int, lo: int, hi: int):
+        """The authors' objective (trainer.py, train_epoch): three-class cross-entropy over the
+        real edges of the batch (class 0 negative, 1 positive) and as many sampled non-edges
+        (class 2), with their class weights sqrt(total / count) normalised to mean 1, plus
+        orth_lambda times the orthogonality loss. Non-edges pair a source and a destination
+        drawn uniformly from those of the training rows [lo, hi) (their NegativeEdgeSampler)
+        and reuse the batch's times. Labels are used only as targets, never as inputs.
+        """
+        dev = self.device
+        if self._neg_pool is None or self._neg_pool[0] != (lo, hi):
+            self._neg_pool = ((lo, hi), np.unique(g["src"][lo:hi]), np.unique(g["dst"][lo:hi]))
+        _, src_uni, dst_uni = self._neg_pool
+        k = b - a
+        neg_src = src_uni[self._neg_rng.integers(0, len(src_uni), k)]
+        neg_dst = dst_uni[self._neg_rng.integers(0, len(dst_uni), k)]
+        src = np.concatenate([np.asarray(g["src"][a:b]), neg_src])
+        dst = np.concatenate([np.asarray(g["dst"][a:b]), neg_dst])
+        ts = np.concatenate([np.asarray(g["times"][a:b])] * 2)
+        eidx = np.concatenate([np.asarray(g["edge_ids"][a:b])] * 2)
+        cls = np.concatenate([np.asarray(g["y"][a:b]), np.full(k, 2)])
+        t = lambda x, dt=None: torch.as_tensor(x, dtype=dt, device=dev)
+        zeros = torch.zeros(2 * k, dtype=torch.float32, device=dev)  # sign/weight inputs unused
+        out, orth = self.module(t(src), t(dst), t(ts, torch.float64), zeros.long(), zeros,
+                                t(eidx), self.finder)
+        cls_t = t(cls, torch.long)
+        counts = torch.bincount(cls_t, minlength=3).float()
+        w = torch.sqrt(counts.sum() / (counts + 1e-6))
+        w = w / w.mean()
+        return F.cross_entropy(out, cls_t, weight=w) + self.aux_weight * orth
+
     def observe(self, g: dict, a: int, b: int) -> None:
         """Memory update with the true signs of [a, b). Call only after the batch is scored."""
         dev = self.device
@@ -182,7 +235,7 @@ def make_adapter(g, n_nodes, device, args, dataset, seed):
 
 def main(argv=None) -> int:
     return run_cli(NAME, make_adapter, argv, description=(
-        "IDP-DSN (authors' code, sign head only) on the link-sign streaming protocol."))
+        "IDP-DSN (authors' code and objective, sign logit) on the link-sign streaming protocol."))
 
 
 if __name__ == "__main__":

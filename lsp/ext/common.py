@@ -115,9 +115,12 @@ def train_epoch(adapter, opt, crit, g, lo, hi, device, max_batches: int, aux_wei
     for i, (a, b) in enumerate(chunks(g["times"], lo, hi)):
         if max_batches and i >= max_batches:
             break
-        logit, aux = adapter.logits(g, a, b)
-        y = torch.from_numpy(g["y"][a:b]).float().to(device)
-        loss = crit(logit, y) + aux_weight * aux
+        if hasattr(adapter, "train_loss"):  # the authors' own training objective
+            loss = adapter.train_loss(g, a, b, lo, hi)
+        else:
+            logit, aux = adapter.logits(g, a, b)
+            y = torch.from_numpy(g["y"][a:b]).float().to(device)
+            loss = crit(logit, y) + aux_weight * aux
         opt.zero_grad()
         loss.backward()
         opt.step()
@@ -186,7 +189,8 @@ def run_model(name: str, adapter, g: dict, ctx, split: dict, seed: int, args, de
              "epochs_run": epochs_run, "pos_weight": round(float(pos_weight), 6),
              "max_train_batches": args.max_train_batches, "edge_feat": "[sign, 1.0]",
              "device": device, "neighbour_cut": "per query, time strictly before the query time",
-             "loss": "binary sign loss (BCE) on the sign logit", **adapter.hyper}
+             "loss": getattr(adapter, "loss_name", "binary sign loss (BCE) on the sign logit"),
+             **adapter.hyper}
     masks = subset_masks(ctx)
     rows = score_rows(ctx, p_va, p_te, masks, dataset, name, hyper, fit_s)
     if args.save_preds:
