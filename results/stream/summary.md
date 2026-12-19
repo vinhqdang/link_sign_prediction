@@ -24,6 +24,8 @@
 | bitcoin-alpha | stream | all | sgcn-static | 10 | 3618 | 0.468 ± 0.014 | 0.487 ± 0.003 | 0.084 ± 0.016 | 0.258 ± 0.011 |  | 16.99 |
 | bitcoin-alpha | stream | all | leskovec-refit | 10 | 3618 | 0.799 ± 0.000 | 0.699 ± 0.000 | 0.485 ± 0.000 | 0.115 ± 0.000 |  | 4.33 |
 | bitcoin-alpha | stream | all | status-refit | 10 | 3618 | 0.698 ± 0.000 | 0.668 ± 0.000 | 0.440 ± 0.000 | 0.124 ± 0.000 |  | 0.01 |
+| bitcoin-alpha | stream | all | DyGFormer | 3 | 3618 | 0.821 ± 0.006 | 0.714 ± 0.015 | 0.503 ± 0.029 | 0.325 ± 0.018 | yes | 1582.90 |
+| bitcoin-alpha | stream | all | TGN | 10 | 3618 | 0.815 ± 0.004 | 0.693 ± 0.015 | 0.468 ± 0.031 | 0.285 ± 0.014 | yes | 180.17 |
 | bitcoin-alpha | stream | inductive | Majority | 10 | 2775 | 0.500 ± 0.000 | 0.468 ± 0.000 | 0.000 ± 0.000 | 0.111 ± 0.000 |  | 0.00 |
 | bitcoin-alpha | stream | inductive | SignedEdgeBank | 10 | 2775 | 0.500 ± 0.000 | 0.468 ± 0.000 | 0.000 ± 0.000 | 0.111 ± 0.000 |  | 0.01 |
 | bitcoin-alpha | stream | inductive | SignedEdgeBank+Rev | 10 | 2775 | 0.489 ± 0.000 | 0.509 ± 0.000 | 0.080 ± 0.000 | 0.109 ± 0.000 |  | 0.01 |
@@ -40,6 +42,8 @@
 | bitcoin-alpha | stream | inductive | sgcn-static | 10 | 2775 | 0.545 ± 0.030 | 0.495 ± 0.004 | 0.089 ± 0.019 | 0.262 ± 0.014 |  | 16.99 |
 | bitcoin-alpha | stream | inductive | leskovec-refit | 10 | 2775 | 0.791 ± 0.000 | 0.673 ± 0.000 | 0.425 ± 0.000 | 0.094 ± 0.000 |  | 4.33 |
 | bitcoin-alpha | stream | inductive | status-refit | 10 | 2775 | 0.661 ± 0.000 | 0.636 ± 0.000 | 0.364 ± 0.000 | 0.110 ± 0.000 |  | 0.01 |
+| bitcoin-alpha | stream | inductive | DyGFormer | 3 | 2775 | 0.813 ± 0.005 | 0.686 ± 0.008 | 0.436 ± 0.017 | 0.329 ± 0.019 | yes | 1582.90 |
+| bitcoin-alpha | stream | inductive | TGN | 10 | 2775 | 0.802 ± 0.006 | 0.671 ± 0.014 | 0.414 ± 0.028 | 0.295 ± 0.015 | yes | 180.17 |
 | bitcoin-alpha | frozen | all | Majority | 10 | 3618 | 0.500 ± 0.000 | 0.458 ± 0.000 | 0.000 ± 0.000 | 0.142 ± 0.000 |  | 0.00 |
 | bitcoin-alpha | frozen | all | SignedEdgeBank | 10 | 3618 | 0.500 ± 0.000 | 0.458 ± 0.000 | 0.000 ± 0.000 | 0.142 ± 0.000 |  | 0.01 |
 | bitcoin-alpha | frozen | all | SignedEdgeBank+Rev | 10 | 3618 | 0.518 ± 0.000 | 0.502 ± 0.000 | 0.091 ± 0.000 | 0.143 ± 0.000 |  | 0.01 |
@@ -88,6 +92,8 @@
 | bitcoin-otc | stream | all | sgcn-static | 10 | 5339 | 0.644 ± 0.005 | 0.586 ± 0.008 | 0.332 ± 0.016 | 0.235 ± 0.006 |  | 25.88 |
 | bitcoin-otc | stream | all | leskovec-refit | 10 | 5339 | 0.824 ± 0.000 | 0.736 ± 0.000 | 0.546 ± 0.000 | 0.094 ± 0.000 |  | 6.11 |
 | bitcoin-otc | stream | all | status-refit | 10 | 5339 | 0.693 ± 0.000 | 0.637 ± 0.000 | 0.379 ± 0.000 | 0.135 ± 0.000 |  | 0.01 |
+| bitcoin-otc | stream | all | DyGFormer | 3 | 5339 | 0.907 ± 0.003 | 0.773 ± 0.001 | 0.606 ± 0.009 | 0.217 ± 0.011 | yes | 1371.17 |
+| bitcoin-otc | stream | all | TGN | 10 | 5339 | 0.909 ± 0.003 | 0.809 ± 0.012 | 0.667 ± 0.023 | 0.174 ± 0.012 | yes | 315.50 |
 | bitcoin-otc | stream | inductive | Majority | 10 | 3455 | 0.500 ± 0.000 | 0.462 ± 0.000 | 0.000 ± 0.000 | 0.127 ± 0.000 |  | 0.00 |
 | bitcoin-otc | stream | inductive | SignedEdgeBank | 10 | 3455 | 0.500 ± 0.000 | 0.462 ± 0.000 | 0.000 ± 0.000 | 0.127 ± 0.000 |  | 0.01 |
 | bitcoin-otc | stream | inductive | SignedEdgeBank+Rev | 10 | 3455 | 0.683 ± 0.000 | 0.526 ± 0.000 | 0.123 ± 0.000 | 0.115 ± 0.000 |  | 0.02 |
@@ -104,6 +110,8 @@
 | bitcoin-otc | stream | inductive | sgcn-static | 10 | 3455 | 0.667 ± 0.008 | 0.563 ± 0.010 | 0.346 ± 0.015 | 0.294 ± 0.009 |  | 25.88 |
 | bitcoin-otc | stream | inductive | leskovec-refit | 10 | 3455 | 0.827 ± 0.000 | 0.737 ± 0.000 | 0.551 ± 0.000 | 0.090 ± 0.000 |  | 6.11 |
 | bitcoin-otc | stream | inductive | status-refit | 10 | 3455 | 0.726 ± 0.000 | 0.666 ± 0.000 | 0.419 ± 0.000 | 0.119 ± 0.000 |  | 0.01 |
+| bitcoin-otc | stream | inductive | DyGFormer | 3 | 3455 | 0.925 ± 0.003 | 0.814 ± 0.005 | 0.675 ± 0.010 | 0.187 ± 0.010 | yes | 1371.17 |
+| bitcoin-otc | stream | inductive | TGN | 10 | 3455 | 0.920 ± 0.003 | 0.836 ± 0.012 | 0.714 ± 0.023 | 0.156 ± 0.008 | yes | 315.50 |
 | bitcoin-otc | frozen | all | Majority | 10 | 5339 | 0.500 ± 0.000 | 0.462 ± 0.000 | 0.000 ± 0.000 | 0.127 ± 0.000 |  | 0.00 |
 | bitcoin-otc | frozen | all | SignedEdgeBank | 10 | 5339 | 0.500 ± 0.000 | 0.462 ± 0.000 | 0.000 ± 0.000 | 0.127 ± 0.000 |  | 0.01 |
 | bitcoin-otc | frozen | all | SignedEdgeBank+Rev | 10 | 5339 | 0.491 ± 0.000 | 0.466 ± 0.000 | 0.008 ± 0.000 | 0.125 ± 0.000 |  | 0.02 |

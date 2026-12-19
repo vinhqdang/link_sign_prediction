@@ -43,6 +43,23 @@ Detailed numbers: `results/stream/summary.md`. Audit of published protocols: `do
    - Caveat: the chronological split is fixed, so seeds only vary the stochastic parts (embeddings, MLP, SGCN). The heuristic and Leskovec baselines are deterministic. Real variance needs several chronological cuts (`lsp.splits.chronological_cuts`).
    - In frozen state the STEM family drops to 0.54 / 0.67 / 0.54, and status-refit leads on Alpha (0.653).
 
+6. **DyGFormer and TGN re-run under our protocol (`lsp/dyg_sign.py`, Colab L4).**
+   - Setup:
+     - same split and test events;
+     - neighbours strictly before query time;
+     - edge feature = past sign only;
+     - DyGLib defaults (lr 1e-4, batch 200, 100 epochs, patience 20 on val AUC).
+   - Seeds: TGN 10, DyGFormer 3, because DyGFormer is still improving near epoch 100 and takes about 1 h per seed.
+   - Test AUC (all), Alpha / OTC:
+     - TGN 0.815±0.004 / 0.909±0.003;
+     - DyGFormer 0.821±0.006 / 0.907±0.003;
+     - STEM-const 0.846 / 0.910;
+     - STEM-full 0.865 / 0.919.
+   - On Alpha both deep models are significantly below STEM-const and STEM-full (ΔAUC −0.027 to −0.044, Holm DeLong p ≤ 0.0005).
+   - On OTC all four are within 0.01: no DeLong difference is significant, and every bootstrap CI covers 0, except DyGFormer vs STEM-full (−0.009, CI upper bound about 0).
+   - Our DyGFormer is above both SignDyG's reported DyGFormer (0.792 / 0.878) and SignDyG itself (0.811 / 0.896).
+   - Reading: a correctly streamed DyGFormer/TGN is a strong baseline, and the published gaps over it are smaller than reported. STEM matches it on OTC and beats it on Alpha, with far less compute. SignDyG itself could not be re-run because its code is not public.
+
 **Consequence for the paper:** lead with the evaluation audit (C2): freshness, heuristics, refit baselines and protocol leaks. Present STEM as a compact, interpretable model with a modest, honestly measured advantage. Next steps: run SEMBA and TGN under our protocol, with and without the same-batch |rating| path, on a Colab GPU.
 
 ## 1. Contributions

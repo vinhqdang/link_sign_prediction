@@ -59,6 +59,8 @@
 | bitcoin-alpha | stream | all | sgcn-static | 10 | 0.468 ± 0.014 | [0.446, 0.501] | 0.487 ± 0.003 | 0.084 ± 0.016 |
 | bitcoin-alpha | stream | all | leskovec-refit | 10 | 0.799 ± 0.000 | [0.779, 0.820] | 0.699 ± 0.000 | 0.485 ± 0.000 |
 | bitcoin-alpha | stream | all | status-refit | 10 | 0.698 ± 0.000 | [0.671, 0.726] | 0.668 ± 0.000 | 0.440 ± 0.000 |
+| bitcoin-alpha | stream | all | TGN | 10 | 0.815 ± 0.004 | [0.801, 0.841] | 0.693 ± 0.015 | 0.468 ± 0.031 |
+| bitcoin-alpha | stream | all | DyGFormer | 3 | 0.821 ± 0.006 | [0.808, 0.846] | 0.714 ± 0.015 | 0.503 ± 0.029 |
 | bitcoin-alpha | stream | inductive | Majority | 10 | 0.500 ± 0.000 | [0.500, 0.500] | 0.468 ± 0.000 | 0.000 ± 0.000 |
 | bitcoin-alpha | stream | inductive | SignedEdgeBank | 10 | 0.500 ± 0.000 | [0.500, 0.500] | 0.468 ± 0.000 | 0.000 ± 0.000 |
 | bitcoin-alpha | stream | inductive | SignedEdgeBank+Rev | 10 | 0.489 ± 0.000 | [0.471, 0.509] | 0.509 ± 0.000 | 0.080 ± 0.000 |
@@ -75,6 +77,8 @@
 | bitcoin-alpha | stream | inductive | sgcn-static | 10 | 0.545 ± 0.030 | [0.518, 0.582] | 0.495 ± 0.004 | 0.089 ± 0.019 |
 | bitcoin-alpha | stream | inductive | leskovec-refit | 10 | 0.791 ± 0.000 | [0.764, 0.817] | 0.673 ± 0.000 | 0.425 ± 0.000 |
 | bitcoin-alpha | stream | inductive | status-refit | 10 | 0.661 ± 0.000 | [0.623, 0.696] | 0.636 ± 0.000 | 0.364 ± 0.000 |
+| bitcoin-alpha | stream | inductive | TGN | 10 | 0.802 ± 0.006 | [0.781, 0.835] | 0.671 ± 0.014 | 0.414 ± 0.028 |
+| bitcoin-alpha | stream | inductive | DyGFormer | 3 | 0.813 ± 0.005 | [0.794, 0.846] | 0.686 ± 0.008 | 0.436 ± 0.017 |
 | bitcoin-otc | frozen | all | Majority | 10 | 0.500 ± 0.000 | [0.500, 0.500] | 0.462 ± 0.000 | 0.000 ± 0.000 |
 | bitcoin-otc | frozen | all | SignedEdgeBank | 10 | 0.500 ± 0.000 | [0.500, 0.500] | 0.462 ± 0.000 | 0.000 ± 0.000 |
 | bitcoin-otc | frozen | all | SignedEdgeBank+Rev | 10 | 0.491 ± 0.000 | [0.484, 0.498] | 0.466 ± 0.000 | 0.008 ± 0.000 |
@@ -123,6 +127,8 @@
 | bitcoin-otc | stream | all | sgcn-static | 10 | 0.644 ± 0.005 | [0.634, 0.675] | 0.586 ± 0.008 | 0.332 ± 0.016 |
 | bitcoin-otc | stream | all | leskovec-refit | 10 | 0.824 ± 0.000 | [0.806, 0.841] | 0.736 ± 0.000 | 0.546 ± 0.000 |
 | bitcoin-otc | stream | all | status-refit | 10 | 0.693 ± 0.000 | [0.671, 0.718] | 0.637 ± 0.000 | 0.379 ± 0.000 |
+| bitcoin-otc | stream | all | TGN | 10 | 0.909 ± 0.003 | [0.904, 0.926] | 0.809 ± 0.012 | 0.667 ± 0.023 |
+| bitcoin-otc | stream | all | DyGFormer | 3 | 0.907 ± 0.003 | [0.899, 0.920] | 0.773 ± 0.001 | 0.606 ± 0.009 |
 | bitcoin-otc | stream | inductive | Majority | 10 | 0.500 ± 0.000 | [0.500, 0.500] | 0.462 ± 0.000 | 0.000 ± 0.000 |
 | bitcoin-otc | stream | inductive | SignedEdgeBank | 10 | 0.500 ± 0.000 | [0.500, 0.500] | 0.462 ± 0.000 | 0.000 ± 0.000 |
 | bitcoin-otc | stream | inductive | SignedEdgeBank+Rev | 10 | 0.683 ± 0.000 | [0.668, 0.698] | 0.526 ± 0.000 | 0.123 ± 0.000 |
@@ -139,6 +145,8 @@
 | bitcoin-otc | stream | inductive | sgcn-static | 10 | 0.667 ± 0.008 | [0.645, 0.693] | 0.563 ± 0.010 | 0.346 ± 0.015 |
 | bitcoin-otc | stream | inductive | leskovec-refit | 10 | 0.827 ± 0.000 | [0.803, 0.850] | 0.737 ± 0.000 | 0.551 ± 0.000 |
 | bitcoin-otc | stream | inductive | status-refit | 10 | 0.726 ± 0.000 | [0.694, 0.754] | 0.666 ± 0.000 | 0.419 ± 0.000 |
+| bitcoin-otc | stream | inductive | TGN | 10 | 0.920 ± 0.003 | [0.911, 0.938] | 0.836 ± 0.012 | 0.714 ± 0.023 |
+| bitcoin-otc | stream | inductive | DyGFormer | 3 | 0.925 ± 0.003 | [0.913, 0.941] | 0.814 ± 0.005 | 0.675 ± 0.010 |
 | reddit-body | stream | all | Majority | 10 | 0.500 ± 0.000 | [0.500, 0.500] | 0.482 ± 0.000 | 0.000 ± 0.000 |
 | reddit-body | stream | all | SignedEdgeBank | 10 | 0.518 ± 0.000 | [0.508, 0.528] | 0.556 ± 0.000 | 0.159 ± 0.000 |
 | reddit-body | stream | all | SignedEdgeBank+Rev | 10 | 0.609 ± 0.000 | [0.599, 0.619] | 0.558 ± 0.000 | 0.168 ± 0.000 |
@@ -328,13 +336,15 @@
 | bitcoin-alpha | stream | all | OptRep | -0.171 [-0.193, -0.150] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | all | DecayedBalance | -0.242 [-0.274, -0.213] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | all | DecayedStatus | -0.162 [-0.186, -0.138] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-alpha | stream | all | STEM | 0.001 [-0.000, 0.003] | 0.104 | 0.119 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-alpha | stream | all | STEM-full | 0.011 [-0.000, 0.023] | 0.059 | 0.119 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-alpha | stream | all | STEM-N | 0.013 [0.005, 0.021] | 0.001 | 0.003 | 0.002 | 0.008 | 10 / 10 |
+| bitcoin-alpha | stream | all | STEM | 0.001 [-0.000, 0.003] | 0.104 | 0.119 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-alpha | stream | all | STEM-full | 0.011 [-0.000, 0.023] | 0.059 | 0.119 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-alpha | stream | all | STEM-N | 0.013 [0.005, 0.021] | 0.001 | 0.003 | 0.002 | 0.012 | 10 / 10 |
 | bitcoin-alpha | stream | all | leskovec-static | -0.383 [-0.416, -0.351] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-alpha | stream | all | sgcn-static | -0.380 [-0.411, -0.350] | <0.001 | <0.001 | 0.002 | 0.008 | 10 / 10 |
+| bitcoin-alpha | stream | all | sgcn-static | -0.380 [-0.411, -0.350] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
 | bitcoin-alpha | stream | all | leskovec-refit | -0.055 [-0.076, -0.036] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | all | status-refit | -0.156 [-0.184, -0.128] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
+| bitcoin-alpha | stream | all | TGN | -0.033 [-0.047, -0.020] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-alpha | stream | all | DyGFormer | -0.027 [-0.041, -0.012] | <0.001 | <0.001 | 0.250 | 0.250 | 3 / 3 |
 | bitcoin-alpha | stream | inductive | Majority | -0.343 [-0.368, -0.318] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | inductive | SignedEdgeBank | -0.343 [-0.368, -0.318] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | inductive | SignedEdgeBank+Rev | -0.354 [-0.383, -0.323] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
@@ -343,13 +353,15 @@
 | bitcoin-alpha | stream | inductive | OptRep | -0.110 [-0.139, -0.082] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | inductive | DecayedBalance | -0.178 [-0.213, -0.144] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | inductive | DecayedStatus | -0.182 [-0.214, -0.149] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-alpha | stream | inductive | STEM | 0.004 [0.001, 0.006] | <0.001 | 0.003 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-alpha | stream | inductive | STEM-full | 0.007 [-0.008, 0.022] | 0.359 | 0.359 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-alpha | stream | inductive | STEM-N | 0.008 [-0.001, 0.018] | 0.097 | 0.194 | 0.020 | 0.020 | 10 / 10 |
+| bitcoin-alpha | stream | inductive | STEM | 0.004 [0.001, 0.006] | <0.001 | 0.003 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-alpha | stream | inductive | STEM-full | 0.007 [-0.008, 0.022] | 0.359 | 0.359 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-alpha | stream | inductive | STEM-N | 0.008 [-0.001, 0.018] | 0.097 | 0.194 | 0.020 | 0.039 | 10 / 10 |
 | bitcoin-alpha | stream | inductive | leskovec-static | -0.369 [-0.412, -0.324] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-alpha | stream | inductive | sgcn-static | -0.293 [-0.325, -0.259] | <0.001 | <0.001 | 0.002 | 0.008 | 10 / 10 |
+| bitcoin-alpha | stream | inductive | sgcn-static | -0.293 [-0.325, -0.259] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
 | bitcoin-alpha | stream | inductive | leskovec-refit | -0.051 [-0.074, -0.023] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | inductive | status-refit | -0.182 [-0.218, -0.150] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
+| bitcoin-alpha | stream | inductive | TGN | -0.034 [-0.053, -0.017] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-alpha | stream | inductive | DyGFormer | -0.023 [-0.040, -0.006] | 0.009 | 0.028 | 0.250 | 0.250 | 3 / 3 |
 | bitcoin-otc | frozen | all | Majority | -0.166 [-0.188, -0.144] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | frozen | all | SignedEdgeBank | -0.166 [-0.188, -0.144] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | frozen | all | SignedEdgeBank+Rev | -0.175 [-0.197, -0.153] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
@@ -388,13 +400,15 @@
 | bitcoin-otc | stream | all | OptRep | -0.071 [-0.086, -0.057] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | all | DecayedBalance | -0.154 [-0.172, -0.137] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | all | DecayedStatus | -0.287 [-0.313, -0.263] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-otc | stream | all | STEM | -0.002 [-0.002, -0.001] | <0.001 | <0.001 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-otc | stream | all | STEM-full | 0.009 [0.003, 0.014] | 0.002 | 0.002 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-otc | stream | all | STEM-N | 0.011 [0.006, 0.015] | <0.001 | <0.001 | 0.002 | 0.008 | 10 / 10 |
+| bitcoin-otc | stream | all | STEM | -0.002 [-0.002, -0.001] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-otc | stream | all | STEM-full | 0.009 [0.003, 0.014] | 0.002 | 0.006 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-otc | stream | all | STEM-N | 0.011 [0.006, 0.015] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
 | bitcoin-otc | stream | all | leskovec-static | -0.266 [-0.290, -0.243] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-otc | stream | all | sgcn-static | -0.256 [-0.278, -0.235] | <0.001 | <0.001 | 0.002 | 0.008 | 10 / 10 |
+| bitcoin-otc | stream | all | sgcn-static | -0.256 [-0.278, -0.235] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
 | bitcoin-otc | stream | all | leskovec-refit | -0.087 [-0.104, -0.070] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | all | status-refit | -0.217 [-0.241, -0.192] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
+| bitcoin-otc | stream | all | TGN | 0.005 [-0.004, 0.015] | 0.322 | 0.644 | 0.492 | 0.500 | 10 / 10 |
+| bitcoin-otc | stream | all | DyGFormer | -0.001 [-0.010, 0.008] | 0.898 | 0.898 | 0.250 | 0.500 | 3 / 3 |
 | bitcoin-otc | stream | inductive | Majority | -0.426 [-0.438, -0.412] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | inductive | SignedEdgeBank | -0.426 [-0.438, -0.412] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | inductive | SignedEdgeBank+Rev | -0.242 [-0.260, -0.226] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
@@ -403,13 +417,15 @@
 | bitcoin-otc | stream | inductive | OptRep | -0.078 [-0.096, -0.063] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | inductive | DecayedBalance | -0.193 [-0.213, -0.171] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | inductive | DecayedStatus | -0.247 [-0.273, -0.220] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-otc | stream | inductive | STEM | -0.001 [-0.002, -0.001] | <0.001 | <0.001 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-otc | stream | inductive | STEM-full | 0.005 [-0.001, 0.011] | 0.143 | 0.143 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-otc | stream | inductive | STEM-N | 0.007 [0.001, 0.013] | 0.013 | 0.027 | 0.002 | 0.008 | 10 / 10 |
+| bitcoin-otc | stream | inductive | STEM | -0.001 [-0.002, -0.001] | <0.001 | 0.001 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-otc | stream | inductive | STEM-full | 0.005 [-0.001, 0.011] | 0.143 | 0.430 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-otc | stream | inductive | STEM-N | 0.007 [0.001, 0.013] | 0.013 | 0.054 | 0.002 | 0.012 | 10 / 10 |
 | bitcoin-otc | stream | inductive | leskovec-static | -0.322 [-0.353, -0.292] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-otc | stream | inductive | sgcn-static | -0.257 [-0.282, -0.230] | <0.001 | <0.001 | 0.002 | 0.008 | 10 / 10 |
+| bitcoin-otc | stream | inductive | sgcn-static | -0.257 [-0.282, -0.230] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
 | bitcoin-otc | stream | inductive | leskovec-refit | -0.099 [-0.120, -0.077] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | inductive | status-refit | -0.200 [-0.230, -0.168] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
+| bitcoin-otc | stream | inductive | TGN | -0.001 [-0.011, 0.009] | 0.913 | 1.000 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-otc | stream | inductive | DyGFormer | 0.002 [-0.009, 0.012] | 0.737 | 1.000 | 1.000 | 1.000 | 3 / 3 |
 | reddit-body | stream | all | Majority | -0.253 [-0.262, -0.244] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | reddit-body | stream | all | SignedEdgeBank | -0.236 [-0.247, -0.223] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | reddit-body | stream | all | SignedEdgeBank+Rev | -0.144 [-0.155, -0.133] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
@@ -590,13 +606,15 @@
 | bitcoin-alpha | stream | all | OptRep | -0.182 [-0.207, -0.158] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | all | DecayedBalance | -0.254 [-0.285, -0.224] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | all | DecayedStatus | -0.173 [-0.201, -0.147] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-alpha | stream | all | STEM-const | -0.011 [-0.023, 0.000] | 0.059 | 0.178 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-alpha | stream | all | STEM | -0.010 [-0.022, 0.002] | 0.097 | 0.194 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-alpha | stream | all | STEM-N | 0.002 [-0.005, 0.008] | 0.626 | 0.626 | 0.010 | 0.010 | 10 / 10 |
+| bitcoin-alpha | stream | all | STEM-const | -0.011 [-0.023, 0.000] | 0.059 | 0.178 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-alpha | stream | all | STEM | -0.010 [-0.022, 0.002] | 0.097 | 0.194 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-alpha | stream | all | STEM-N | 0.002 [-0.005, 0.008] | 0.626 | 0.626 | 0.010 | 0.020 | 10 / 10 |
 | bitcoin-alpha | stream | all | leskovec-static | -0.394 [-0.426, -0.363] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-alpha | stream | all | sgcn-static | -0.391 [-0.421, -0.360] | <0.001 | <0.001 | 0.002 | 0.008 | 10 / 10 |
+| bitcoin-alpha | stream | all | sgcn-static | -0.391 [-0.421, -0.360] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
 | bitcoin-alpha | stream | all | leskovec-refit | -0.067 [-0.086, -0.049] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | all | status-refit | -0.167 [-0.194, -0.141] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
+| bitcoin-alpha | stream | all | TGN | -0.044 [-0.061, -0.029] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-alpha | stream | all | DyGFormer | -0.038 [-0.051, -0.025] | <0.001 | <0.001 | 0.250 | 0.250 | 3 / 3 |
 | bitcoin-alpha | stream | inductive | Majority | -0.350 [-0.373, -0.326] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | inductive | SignedEdgeBank | -0.350 [-0.373, -0.326] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | inductive | SignedEdgeBank+Rev | -0.361 [-0.388, -0.332] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
@@ -605,13 +623,15 @@
 | bitcoin-alpha | stream | inductive | OptRep | -0.117 [-0.149, -0.089] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | inductive | DecayedBalance | -0.185 [-0.220, -0.151] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | inductive | DecayedStatus | -0.189 [-0.225, -0.155] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-alpha | stream | inductive | STEM-const | -0.007 [-0.022, 0.008] | 0.359 | 1.000 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-alpha | stream | inductive | STEM | -0.004 [-0.019, 0.011] | 0.638 | 1.000 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-alpha | stream | inductive | STEM-N | 0.001 [-0.008, 0.010] | 0.866 | 1.000 | 0.006 | 0.008 | 10 / 10 |
+| bitcoin-alpha | stream | inductive | STEM-const | -0.007 [-0.022, 0.008] | 0.359 | 1.000 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-alpha | stream | inductive | STEM | -0.004 [-0.019, 0.011] | 0.638 | 1.000 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-alpha | stream | inductive | STEM-N | 0.001 [-0.008, 0.010] | 0.866 | 1.000 | 0.006 | 0.012 | 10 / 10 |
 | bitcoin-alpha | stream | inductive | leskovec-static | -0.376 [-0.420, -0.336] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-alpha | stream | inductive | sgcn-static | -0.300 [-0.332, -0.265] | <0.001 | <0.001 | 0.002 | 0.008 | 10 / 10 |
+| bitcoin-alpha | stream | inductive | sgcn-static | -0.300 [-0.332, -0.265] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
 | bitcoin-alpha | stream | inductive | leskovec-refit | -0.059 [-0.082, -0.034] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-alpha | stream | inductive | status-refit | -0.189 [-0.224, -0.156] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
+| bitcoin-alpha | stream | inductive | TGN | -0.042 [-0.061, -0.024] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-alpha | stream | inductive | DyGFormer | -0.030 [-0.044, -0.014] | <0.001 | <0.001 | 0.250 | 0.250 | 3 / 3 |
 | bitcoin-otc | frozen | all | Majority | -0.115 [-0.138, -0.093] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | frozen | all | SignedEdgeBank | -0.115 [-0.138, -0.093] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | frozen | all | SignedEdgeBank+Rev | -0.124 [-0.147, -0.100] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
@@ -650,13 +670,15 @@
 | bitcoin-otc | stream | all | OptRep | -0.079 [-0.094, -0.066] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | all | DecayedBalance | -0.163 [-0.181, -0.145] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | all | DecayedStatus | -0.295 [-0.322, -0.271] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-otc | stream | all | STEM-const | -0.009 [-0.014, -0.003] | 0.002 | 0.004 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-otc | stream | all | STEM | -0.010 [-0.016, -0.005] | <0.001 | <0.001 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-otc | stream | all | STEM-N | 0.002 [-0.001, 0.005] | 0.250 | 0.250 | 0.322 | 0.322 | 10 / 10 |
+| bitcoin-otc | stream | all | STEM-const | -0.009 [-0.014, -0.003] | 0.002 | 0.009 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-otc | stream | all | STEM | -0.010 [-0.016, -0.005] | <0.001 | 0.002 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-otc | stream | all | STEM-N | 0.002 [-0.001, 0.005] | 0.250 | 0.501 | 0.322 | 0.500 | 10 / 10 |
 | bitcoin-otc | stream | all | leskovec-static | -0.275 [-0.300, -0.251] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-otc | stream | all | sgcn-static | -0.264 [-0.287, -0.243] | <0.001 | <0.001 | 0.002 | 0.008 | 10 / 10 |
+| bitcoin-otc | stream | all | sgcn-static | -0.264 [-0.287, -0.243] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
 | bitcoin-otc | stream | all | leskovec-refit | -0.095 [-0.112, -0.079] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | all | status-refit | -0.226 [-0.249, -0.202] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
+| bitcoin-otc | stream | all | TGN | -0.004 [-0.013, 0.005] | 0.408 | 0.501 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-otc | stream | all | DyGFormer | -0.009 [-0.018, -0.000] | 0.053 | 0.159 | 0.250 | 0.500 | 3 / 3 |
 | bitcoin-otc | stream | inductive | Majority | -0.431 [-0.444, -0.416] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | inductive | SignedEdgeBank | -0.431 [-0.444, -0.416] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | inductive | SignedEdgeBank+Rev | -0.247 [-0.265, -0.230] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
@@ -665,13 +687,15 @@
 | bitcoin-otc | stream | inductive | OptRep | -0.083 [-0.102, -0.068] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | inductive | DecayedBalance | -0.198 [-0.219, -0.176] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | inductive | DecayedStatus | -0.252 [-0.279, -0.225] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-otc | stream | inductive | STEM-const | -0.005 [-0.011, 0.001] | 0.143 | 0.287 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-otc | stream | inductive | STEM | -0.006 [-0.013, 0.000] | 0.077 | 0.230 | 0.002 | 0.008 | 10 / 10 |
-| bitcoin-otc | stream | inductive | STEM-N | 0.002 [-0.002, 0.007] | 0.291 | 0.291 | 0.492 | 0.492 | 10 / 10 |
+| bitcoin-otc | stream | inductive | STEM-const | -0.005 [-0.011, 0.001] | 0.143 | 0.573 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-otc | stream | inductive | STEM | -0.006 [-0.013, 0.000] | 0.077 | 0.383 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-otc | stream | inductive | STEM-N | 0.002 [-0.002, 0.007] | 0.291 | 0.872 | 0.492 | 0.500 | 10 / 10 |
 | bitcoin-otc | stream | inductive | leskovec-static | -0.327 [-0.356, -0.298] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
-| bitcoin-otc | stream | inductive | sgcn-static | -0.262 [-0.287, -0.235] | <0.001 | <0.001 | 0.002 | 0.008 | 10 / 10 |
+| bitcoin-otc | stream | inductive | sgcn-static | -0.262 [-0.287, -0.235] | <0.001 | <0.001 | 0.002 | 0.012 | 10 / 10 |
 | bitcoin-otc | stream | inductive | leskovec-refit | -0.103 [-0.126, -0.080] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | bitcoin-otc | stream | inductive | status-refit | -0.205 [-0.236, -0.174] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
+| bitcoin-otc | stream | inductive | TGN | -0.005 [-0.016, 0.005] | 0.310 | 0.872 | 0.002 | 0.012 | 10 / 10 |
+| bitcoin-otc | stream | inductive | DyGFormer | -0.003 [-0.013, 0.007] | 0.583 | 0.872 | 0.250 | 0.500 | 3 / 3 |
 | reddit-body | stream | all | Majority | -0.281 [-0.289, -0.272] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | reddit-body | stream | all | SignedEdgeBank | -0.263 [-0.274, -0.250] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |
 | reddit-body | stream | all | SignedEdgeBank+Rev | -0.172 [-0.182, -0.161] | <0.001 | <0.001 | n/a | n/a | 10 / 10 |

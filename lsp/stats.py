@@ -45,7 +45,8 @@ REFERENCES = ["STEM-const", "STEM-full"]
 SUBSETS = ["all", "inductive", "new_pair"]
 MODEL_ORDER = ["Majority", "SignedEdgeBank", "SignedEdgeBank+Rev", "Optimism", "Reputation",
                "OptRep", "DecayedBalance", "DecayedStatus", "STEM-const", "STEM", "STEM-full",
-               "STEM-N", "leskovec-static", "sgcn-static", "leskovec-refit", "status-refit"]
+               "STEM-N", "leskovec-static", "sgcn-static", "leskovec-refit", "status-refit",
+               "TGN", "DyGFormer"]
 _PRED_RE = re.compile(r"^(?P<ds>.+?)_(?P<st>stream|frozen)_(?P<model>.+)_s(?P<seed>\d+)\.npz$")
 
 

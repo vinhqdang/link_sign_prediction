@@ -143,6 +143,17 @@ Caveats for these numbers:
 * The table above is seed 0 (`--grid small`). The 10-seed results (seeds 0–9), with standard deviations, bootstrap CIs and paired tests, are in `results/stream/stats.md`.
 * The frozen-static numbers are a weak baseline. Refitting the same leskovec predictor over time (`leskovec-refit`) recovers most of the gap on bitcoin-alpha (0.472 → 0.799), and STEM-const is still ahead of it on both bitcoin datasets. The STEM family depends on the continuously updated state: in frozen state its AUC falls to 0.46–0.67.
 
+**Deep temporal baselines.** `lsp/dyg_sign.py` runs DyGFormer and TGN, with backbones vendored from DyGLib (MIT) and a sign head, under the same streaming protocol. Neighbours are strictly before the query time, the edge feature is the past sign only, and training uses DyGLib defaults with early stopping on val AUC. The GPU runs use `scripts/colab_dyg.sh`.
+
+| model | seeds | bitcoin-alpha | bitcoin-otc |
+|---|---|---|---|
+| TGN | 10 | 0.815 ± 0.004 | 0.909 ± 0.003 |
+| DyGFormer | 3 | 0.821 ± 0.006 | 0.907 ± 0.003 |
+| STEM-const | 10 | 0.846 ± 0.004 | 0.910 ± 0.000 |
+| STEM-full | 10 | 0.865 ± 0.001 | 0.919 ± 0.000 |
+
+DyGFormer was stopped after 3 seeds per dataset, because each seed takes about 1 h on an L4 GPU. Its result rows were rebuilt from the saved predictions and the run logs: the val-chosen threshold was recovered from the logged test macro-F1 and F1(neg). Paired tests are in `results/stream/stats.md`.
+
 **Diagnostics.** `lsp.diagnostics` cuts the stream into equal-count windows and reports, per window, the STEM core couplings, |J|, positive rate, balanced fraction of closed triangles, and the AUC of the global STEM-const. It writes a CSV and a PNG.
 
 **Synthetic recovery.** `lsp.synthetic` generates a signed temporal network with known rank, balance and beta(t). `lsp.synthetic_check` runs STEM on it and compares the learned knots with the truth. The main run (beta rising 0.5 → 3.0) gives Spearman(learned, true beta) = 0.762, below the 0.8 threshold, with positive J_b and J_s. The control run (beta constant at 1.5) gives Spearman(learned beta, knot index) = −0.833, so the learned temperature drifts over time even when the truth is constant, and the control check does not pass (threshold |ρ| < 0.5). The learned beta trend therefore cannot be read as recovery of the true beta(t) on this generator. Both runs are stored in `results/stream/synthetic_stem_check.json` under `main` and `control`.
