@@ -161,23 +161,46 @@ Choices the paper leaves open are marked ASSUMPTION in the module:
 
 `SignDyG-reimpl-noPW` drops pos_weight and keeps only the sampler; it is a sensitivity run.
 
-Test AUC (`all`), mean ± std over seeds:
+**External baselines (authors' code).** `lsp/ext/` runs the authors' own code of SEMBA, IDP-DSN and PolarDSN under the same protocol. None of the three repositories has a licence, so nothing is copied here: `scripts/fetch_ext.sh` and `scripts/fetch_ext_semba.sh` clone them at pinned commits into the gitignored `third_party_ext/`, and the adapters import from there. The adapters keep the authors' models, hyperparameters, patience and (for IDP-DSN) training objective. They change only what the protocol requires:
 
-| model | seeds (alpha / otc / wiki) | bitcoin-alpha | bitcoin-otc | wiki-rfa |
+* every query sees events strictly before its time;
+* memory is updated after a batch is scored;
+* the edge input is the past sign only, never the rating;
+* batches have 200 rows.
+
+Issues found in the authors' code while wrapping it:
+
+* SEMBA (`train.py`, `model_wrapper.py`) updates the model's state with a batch's own edges before scoring that batch (`to_update=True`), and on Bitcoin it uses |rating| as an edge weight. `SEMBA-orig` is the authors' pipeline with both. `SEMBA-orig-noleak` keeps their weights but scores before the update. `SEMBA` scores before the update and uses ±1 weights only.
+* IDP-DSN (`dypolar/data.py`) orders neighbours by (time, index), so events with the query's timestamp are visible. It also stores walk-hop times in float32: at stream-relative times of about 1e8 s a hop a few seconds before the query rounds to after it, and log1p of the negative gap gives NaN (all three Bitcoin-OTC seeds crashed). The adapter uses a strict time cut and clamps relative walk times at zero. A binary sign loss left IDP-DSN at the constant predictor for several epochs, so the adapter trains with the authors' 3-way objective (positive, negative, sampled null edge).
+* PolarDSN (`graph.py`) does not apply its tie correction to the last same-timestamp group of a node, and its training sampler draws from numba's RNG, which the authors do not seed. The adapter uses a strict time cut and seeds numba.
+
+Test AUC (`all`), mean ± std over seeds (seed count in brackets where it is below 10):
+
+| model | bitcoin-alpha | bitcoin-otc | wiki-rfa | reddit-body |
 |---|---|---|---|---|
-| TGN | 10 / 10 / 1 | 0.815 ± 0.004 | 0.909 ± 0.003 | 0.892 |
-| DyGFormer | 3 / 3 / 1 | 0.821 ± 0.006 | 0.907 ± 0.003 | 0.887 |
-| SignDyG-reimpl | 3 / 3 / 1 | 0.822 ± 0.010 | 0.906 ± 0.002 | 0.886 |
-| SignDyG-reimpl-noPW | 1 / – / – | 0.834 | – | – |
-| STEM-const | 10 | 0.846 ± 0.004 | 0.910 ± 0.000 | 0.898 ± 0.000 |
-| STEM-full | 10 | 0.865 ± 0.001 | 0.919 ± 0.000 | 0.902 ± 0.000 |
-| STEM-N | 10 | 0.860 ± 0.004 | 0.918 ± 0.003 | 0.906 ± 0.001 |
+| TGN | 0.815 ± 0.004 | 0.909 ± 0.003 | 0.892 ± 0.000 (3) | 0.770 (1) |
+| DyGFormer | 0.821 ± 0.006 (3) | 0.907 ± 0.003 (3) | 0.887 ± 0.000 (3) | 0.769 (1) |
+| SignDyG-reimpl | 0.822 ± 0.010 (3) | 0.906 ± 0.002 (3) | 0.887 ± 0.001 (3) | 0.777 (1) |
+| SignDyG-reimpl-noPW | 0.834 (1) | – | – | – |
+| SEMBA | 0.679 ± 0.018 (3) | 0.783 ± 0.010 (3) | 0.757 (1) | 0.732 (1) |
+| SEMBA-orig (leaky) | 0.693 ± 0.027 (3) | 0.781 ± 0.046 (3) | – | – |
+| SEMBA-orig-noleak | 0.621 ± 0.024 (3) | 0.734 ± 0.031 (3) | – | – |
+| IDP-DSN | 0.532 ± 0.058 (3) | 0.718 (1) | – | – |
+| PolarDSN | 0.642 ± 0.032 (3) | running | – | – |
+| leskovec-refit | 0.799 ± 0.000 | 0.824 ± 0.000 | 0.682 ± 0.000 | 0.764 ± 0.000 |
+| STEM-const | 0.846 ± 0.004 | 0.910 ± 0.000 | 0.898 ± 0.000 | 0.739 ± 0.002 |
+| STEM-full | 0.865 ± 0.001 | 0.919 ± 0.000 | 0.902 ± 0.000 | 0.780 ± 0.000 |
+| STEM-N | 0.860 ± 0.004 | 0.918 ± 0.003 | 0.906 ± 0.001 | 0.785 ± 0.001 |
 
 Notes on these runs:
 
-* Seed counts are reduced where a run is slow. DyGFormer takes about 1 h per seed on an L4 GPU on Bitcoin, and about 2 h on Wiki-RfA (177k events), and the Colab account allowed one GPU session at a time.
-* Some runs were stopped after their last needed seed, so they did not write a results file: DyGFormer on Bitcoin, and TGN on Wiki-RfA. Their rows were rebuilt from the saved test predictions and the logged metrics. The val-chosen threshold was recovered as the test split that reproduces the logged macro-F1 and F1(neg). AUC does not depend on it.
+* Seed counts are reduced where a run is slow, and some cells are empty for the same reason. The Colab account allowed one GPU session at a time, shared by all jobs. DyGFormer took about 1 h per seed on Bitcoin and 2 h or more on Wiki-RfA. PolarDSN took 1–2 h per seed on Bitcoin, and IDP-DSN about 5 h on Bitcoin-OTC, so neither was run on Wiki-RfA or Reddit.
+* Some runs were stopped after their last needed seed, so they did not write a results file: DyGFormer on Bitcoin, and TGN seed 0 on Wiki-RfA. Their rows were rebuilt from the saved test predictions and the logged metrics. The val-chosen threshold was recovered as the test split that reproduces the logged macro-F1 and F1(neg). AUC does not depend on it.
+* SEMBA's leak is worth 0.07 AUC on Bitcoin-Alpha and 0.05 on Bitcoin-OTC (`SEMBA-orig` against `SEMBA-orig-noleak`).
+* IDP-DSN and PolarDSN reach a val AUC of about 0.78 on Bitcoin-Alpha but lose 0.14–0.25 on the later test period. The val period directly follows training, and both models lean on per-node state that ages over the test period. On the Bitcoin-Alpha test rows, the past negative rate of the source node alone has AUC 0.77, and the IDP-DSN scores barely use it.
 * SignDyG reports Wiki-RfA on its last 20k interactions only. The Wiki-RfA numbers above use the full stream and our 70/15/15 split, so they are not comparable with the paper's table.
+
+**Several chronological cuts.** `lsp/cuts.py` reruns the CPU models at train fractions 0.50, 0.60, 0.70 and 0.80 (val and test 0.10 each), seed 0, on all four datasets; `lsp/cuts_stats.py` writes `results/cuts/cuts_stats.md`. Over the 16 cuts, the Friedman test rejects equal ranks (χ² = 195.9, p < 0.001; Nemenyi CD = 5.77). Average ranks: STEM-N 1.56, STEM-full 1.81, STEM-const 3.50, STEM 3.94, leskovec-refit 5.62, OptRep 6.12. STEM-full beats STEM-const in 15 of 16 cuts (mean +0.019 AUC). It also beats the best non-STEM model of each cut, with Holm-corrected DeLong significance, in 14 of 16 cuts; the exceptions are Bitcoin-Alpha at 0.50 and 0.80. STEM with a time-varying β beats STEM-const in only 5 of 16 cuts.
 
 Paired tests are in `results/stream/stats.md`.
 
@@ -200,6 +223,8 @@ lsp/stem.py          STEM family: STEM-const, STEM (time-varying beta), STEM-N
 lsp/run_stream.py    streaming protocol runner
 lsp/dyg_sign.py      DyGFormer and TGN (vendored DyGLib) under the streaming protocol
 lsp/signdyg.py       SignDyG re-implementation (authors' code not released)
+lsp/ext/             adapters for the authors' SEMBA, IDP-DSN and PolarDSN code (fetched, not vendored)
+lsp/cuts.py          reruns at several chronological cuts; lsp/cuts_stats.py summarises them
 lsp/stats.py          statistics for the streaming protocol (DeLong, paired bootstrap, Holm, Friedman)
 lsp/diagnostics.py   per-window STEM diagnostics
 lsp/synthetic.py     synthetic signed temporal generator
