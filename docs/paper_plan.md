@@ -60,6 +60,17 @@ Detailed numbers: `results/stream/summary.md`. Audit of published protocols: `do
    - Our DyGFormer is above both SignDyG's reported DyGFormer (0.792 / 0.878) and SignDyG itself (0.811 / 0.896).
    - Reading: a correctly streamed DyGFormer/TGN is a strong baseline, and the published gaps over it are smaller than reported. STEM matches it on OTC and beats it on Alpha, with far less compute. SignDyG itself could not be re-run because its code is not public.
 
+7. **SignDyG re-implemented and Wiki-RfA deep baselines.**
+   - SignDyG's authors did not release code. `lsp/signdyg.py` re-implements it from the paper, with the open choices marked as assumptions.
+   - The re-implementation reproduces the paper's own Bitcoin numbers or slightly exceeds them: 0.822 / 0.906 (3 seeds), against the reported 0.811 / 0.896.
+   - It does not beat a correctly run DyGFormer (0.821 / 0.907) or TGN (0.815 / 0.909).
+   - Wiki-RfA, full stream, 1 seed each: TGN 0.892, DyGFormer 0.887, SignDyG-reimpl 0.886. STEM-const 0.898, STEM-full 0.902, STEM-N 0.906.
+   - All three deep models are significantly below STEM-const on Wiki-RfA (ΔAUC −0.006 to −0.012, Holm DeLong p < 0.001).
+   - Summary across the three datasets:
+     - STEM-full and STEM-N are best on Alpha and Wiki-RfA.
+     - On OTC all models are within 0.01 of each other, with no significant difference.
+   - The pos_weight plus balanced-sampler setup in the paper double-corrects class imbalance. Its Brier score is about 0.7, against 0.26 without pos_weight, and dropping pos_weight raises Alpha AUC to 0.834 (1 seed).
+
 **Consequence for the paper:** lead with the evaluation audit (C2): freshness, heuristics, refit baselines and protocol leaks. Present STEM as a compact, interpretable model with a modest, honestly measured advantage. Next steps: run SEMBA and TGN under our protocol, with and without the same-batch |rating| path, on a Colab GPU.
 
 ## 1. Contributions

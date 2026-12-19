@@ -143,16 +143,43 @@ Caveats for these numbers:
 * The table above is seed 0 (`--grid small`). The 10-seed results (seeds 0–9), with standard deviations, bootstrap CIs and paired tests, are in `results/stream/stats.md`.
 * The frozen-static numbers are a weak baseline. Refitting the same leskovec predictor over time (`leskovec-refit`) recovers most of the gap on bitcoin-alpha (0.472 → 0.799), and STEM-const is still ahead of it on both bitcoin datasets. The STEM family depends on the continuously updated state: in frozen state its AUC falls to 0.46–0.67.
 
-**Deep temporal baselines.** `lsp/dyg_sign.py` runs DyGFormer and TGN, with backbones vendored from DyGLib (MIT) and a sign head, under the same streaming protocol. Neighbours are strictly before the query time, the edge feature is the past sign only, and training uses DyGLib defaults with early stopping on val AUC. The GPU runs use `scripts/colab_dyg.sh`.
+**Deep temporal baselines.** `lsp/dyg_sign.py` runs DyGFormer and TGN, with backbones vendored from DyGLib (MIT) and a sign head, under the same streaming protocol. Neighbours are strictly before the query time, the edge feature is the past sign only, and training uses DyGLib defaults (lr 1e-4, batch 200, 100 epochs, patience 20 on val AUC). GPU runs use `scripts/colab_dyg.sh`.
 
-| model | seeds | bitcoin-alpha | bitcoin-otc |
-|---|---|---|---|
-| TGN | 10 | 0.815 ± 0.004 | 0.909 ± 0.003 |
-| DyGFormer | 3 | 0.821 ± 0.006 | 0.907 ± 0.003 |
-| STEM-const | 10 | 0.846 ± 0.004 | 0.910 ± 0.000 |
-| STEM-full | 10 | 0.865 ± 0.001 | 0.919 ± 0.000 |
+`lsp/signdyg.py` is a re-implementation of SignDyG (Wu, Wang and Guo, Neurocomputing 712 (2027) 135594) built from the paper's description, because the authors did not release their code. It has:
 
-DyGFormer was stopped after 3 seeds per dataset, because each seed takes about 1 h on an L4 GPU. Its result rows were rebuilt from the saved predictions and the run logs: the val-chosen threshold was recovered from the logged test macro-F1 and F1(neg). Paired tests are in `results/stream/stats.md`.
+* a two-branch DyGFormer backbone, with a recent-history branch and an evidence branch of common-neighbour and repeat anchors;
+* balance-theory encoding by sign-product counts;
+* segment embeddings and fusion through σ(g);
+* the paper's training setup: lr 1e-3, pos_weight N_neg/N_pos plus a balanced sampler, and a Pareto checkpoint rule on val AUC and AP.
+
+Choices the paper leaves open are marked ASSUMPTION in the module:
+
+* history length N = 32;
+* the looser reading of the Pareto rule;
+* branch B carries no endpoint token;
+* the layer widths.
+
+`SignDyG-reimpl-noPW` drops pos_weight and keeps only the sampler; it is a sensitivity run.
+
+Test AUC (`all`), mean ± std over seeds:
+
+| model | seeds (alpha / otc / wiki) | bitcoin-alpha | bitcoin-otc | wiki-rfa |
+|---|---|---|---|---|
+| TGN | 10 / 10 / 1 | 0.815 ± 0.004 | 0.909 ± 0.003 | 0.892 |
+| DyGFormer | 3 / 3 / 1 | 0.821 ± 0.006 | 0.907 ± 0.003 | 0.887 |
+| SignDyG-reimpl | 3 / 3 / 1 | 0.822 ± 0.010 | 0.906 ± 0.002 | 0.886 |
+| SignDyG-reimpl-noPW | 1 / – / – | 0.834 | – | – |
+| STEM-const | 10 | 0.846 ± 0.004 | 0.910 ± 0.000 | 0.898 ± 0.000 |
+| STEM-full | 10 | 0.865 ± 0.001 | 0.919 ± 0.000 | 0.902 ± 0.000 |
+| STEM-N | 10 | 0.860 ± 0.004 | 0.918 ± 0.003 | 0.906 ± 0.001 |
+
+Notes on these runs:
+
+* Seed counts are reduced where a run is slow. DyGFormer takes about 1 h per seed on an L4 GPU on Bitcoin, and about 2 h on Wiki-RfA (177k events), and the Colab account allowed one GPU session at a time.
+* Some runs were stopped after their last needed seed, so they did not write a results file: DyGFormer on Bitcoin, and TGN on Wiki-RfA. Their rows were rebuilt from the saved test predictions and the logged metrics. The val-chosen threshold was recovered as the test split that reproduces the logged macro-F1 and F1(neg). AUC does not depend on it.
+* SignDyG reports Wiki-RfA on its last 20k interactions only. The Wiki-RfA numbers above use the full stream and our 70/15/15 split, so they are not comparable with the paper's table.
+
+Paired tests are in `results/stream/stats.md`.
 
 **Diagnostics.** `lsp.diagnostics` cuts the stream into equal-count windows and reports, per window, the STEM core couplings, |J|, positive rate, balanced fraction of closed triangles, and the AUC of the global STEM-const. It writes a CSV and a PNG.
 
@@ -171,6 +198,8 @@ lsp/stream.py        causal event-stream engine (components, featurize)
 lsp/temporal.py      temporal signed heuristics (logistic regressions on feature subsets)
 lsp/stem.py          STEM family: STEM-const, STEM (time-varying beta), STEM-N
 lsp/run_stream.py    streaming protocol runner
+lsp/dyg_sign.py      DyGFormer and TGN (vendored DyGLib) under the streaming protocol
+lsp/signdyg.py       SignDyG re-implementation (authors' code not released)
 lsp/stats.py          statistics for the streaming protocol (DeLong, paired bootstrap, Holm, Friedman)
 lsp/diagnostics.py   per-window STEM diagnostics
 lsp/synthetic.py     synthetic signed temporal generator

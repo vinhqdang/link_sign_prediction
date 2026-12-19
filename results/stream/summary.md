@@ -25,6 +25,8 @@
 | bitcoin-alpha | stream | all | leskovec-refit | 10 | 3618 | 0.799 ± 0.000 | 0.699 ± 0.000 | 0.485 ± 0.000 | 0.115 ± 0.000 |  | 4.33 |
 | bitcoin-alpha | stream | all | status-refit | 10 | 3618 | 0.698 ± 0.000 | 0.668 ± 0.000 | 0.440 ± 0.000 | 0.124 ± 0.000 |  | 0.01 |
 | bitcoin-alpha | stream | all | DyGFormer | 3 | 3618 | 0.821 ± 0.006 | 0.714 ± 0.015 | 0.503 ± 0.029 | 0.325 ± 0.018 | yes | 1582.90 |
+| bitcoin-alpha | stream | all | SignDyG-reimpl | 3 | 3618 | 0.822 ± 0.010 | 0.718 ± 0.020 | 0.514 ± 0.034 | 0.698 ± 0.046 | yes | 756.39 |
+| bitcoin-alpha | stream | all | SignDyG-reimpl-noPW | 1 | 3618 | 0.834 ± – | 0.746 ± – | 0.573 ± – | 0.263 ± – | yes | 982.54 |
 | bitcoin-alpha | stream | all | TGN | 10 | 3618 | 0.815 ± 0.004 | 0.693 ± 0.015 | 0.468 ± 0.031 | 0.285 ± 0.014 | yes | 180.17 |
 | bitcoin-alpha | stream | inductive | Majority | 10 | 2775 | 0.500 ± 0.000 | 0.468 ± 0.000 | 0.000 ± 0.000 | 0.111 ± 0.000 |  | 0.00 |
 | bitcoin-alpha | stream | inductive | SignedEdgeBank | 10 | 2775 | 0.500 ± 0.000 | 0.468 ± 0.000 | 0.000 ± 0.000 | 0.111 ± 0.000 |  | 0.01 |
@@ -43,6 +45,8 @@
 | bitcoin-alpha | stream | inductive | leskovec-refit | 10 | 2775 | 0.791 ± 0.000 | 0.673 ± 0.000 | 0.425 ± 0.000 | 0.094 ± 0.000 |  | 4.33 |
 | bitcoin-alpha | stream | inductive | status-refit | 10 | 2775 | 0.661 ± 0.000 | 0.636 ± 0.000 | 0.364 ± 0.000 | 0.110 ± 0.000 |  | 0.01 |
 | bitcoin-alpha | stream | inductive | DyGFormer | 3 | 2775 | 0.813 ± 0.005 | 0.686 ± 0.008 | 0.436 ± 0.017 | 0.329 ± 0.019 | yes | 1582.90 |
+| bitcoin-alpha | stream | inductive | SignDyG-reimpl | 3 | 2775 | 0.816 ± 0.004 | 0.691 ± 0.013 | 0.449 ± 0.022 | 0.723 ± 0.044 | yes | 756.39 |
+| bitcoin-alpha | stream | inductive | SignDyG-reimpl-noPW | 1 | 2775 | 0.828 ± – | 0.719 ± – | 0.510 ± – | 0.261 ± – | yes | 982.54 |
 | bitcoin-alpha | stream | inductive | TGN | 10 | 2775 | 0.802 ± 0.006 | 0.671 ± 0.014 | 0.414 ± 0.028 | 0.295 ± 0.015 | yes | 180.17 |
 | bitcoin-alpha | frozen | all | Majority | 10 | 3618 | 0.500 ± 0.000 | 0.458 ± 0.000 | 0.000 ± 0.000 | 0.142 ± 0.000 |  | 0.00 |
 | bitcoin-alpha | frozen | all | SignedEdgeBank | 10 | 3618 | 0.500 ± 0.000 | 0.458 ± 0.000 | 0.000 ± 0.000 | 0.142 ± 0.000 |  | 0.01 |
@@ -93,6 +97,7 @@
 | bitcoin-otc | stream | all | leskovec-refit | 10 | 5339 | 0.824 ± 0.000 | 0.736 ± 0.000 | 0.546 ± 0.000 | 0.094 ± 0.000 |  | 6.11 |
 | bitcoin-otc | stream | all | status-refit | 10 | 5339 | 0.693 ± 0.000 | 0.637 ± 0.000 | 0.379 ± 0.000 | 0.135 ± 0.000 |  | 0.01 |
 | bitcoin-otc | stream | all | DyGFormer | 3 | 5339 | 0.907 ± 0.003 | 0.773 ± 0.001 | 0.606 ± 0.009 | 0.217 ± 0.011 | yes | 1371.17 |
+| bitcoin-otc | stream | all | SignDyG-reimpl | 3 | 5339 | 0.906 ± 0.002 | 0.790 ± 0.007 | 0.632 ± 0.015 | 0.526 ± 0.016 | yes | 1311.62 |
 | bitcoin-otc | stream | all | TGN | 10 | 5339 | 0.909 ± 0.003 | 0.809 ± 0.012 | 0.667 ± 0.023 | 0.174 ± 0.012 | yes | 315.50 |
 | bitcoin-otc | stream | inductive | Majority | 10 | 3455 | 0.500 ± 0.000 | 0.462 ± 0.000 | 0.000 ± 0.000 | 0.127 ± 0.000 |  | 0.00 |
 | bitcoin-otc | stream | inductive | SignedEdgeBank | 10 | 3455 | 0.500 ± 0.000 | 0.462 ± 0.000 | 0.000 ± 0.000 | 0.127 ± 0.000 |  | 0.01 |
@@ -111,6 +116,7 @@
 | bitcoin-otc | stream | inductive | leskovec-refit | 10 | 3455 | 0.827 ± 0.000 | 0.737 ± 0.000 | 0.551 ± 0.000 | 0.090 ± 0.000 |  | 6.11 |
 | bitcoin-otc | stream | inductive | status-refit | 10 | 3455 | 0.726 ± 0.000 | 0.666 ± 0.000 | 0.419 ± 0.000 | 0.119 ± 0.000 |  | 0.01 |
 | bitcoin-otc | stream | inductive | DyGFormer | 3 | 3455 | 0.925 ± 0.003 | 0.814 ± 0.005 | 0.675 ± 0.010 | 0.187 ± 0.010 | yes | 1371.17 |
+| bitcoin-otc | stream | inductive | SignDyG-reimpl | 3 | 3455 | 0.922 ± 0.003 | 0.824 ± 0.009 | 0.691 ± 0.016 | 0.509 ± 0.012 | yes | 1311.62 |
 | bitcoin-otc | stream | inductive | TGN | 10 | 3455 | 0.920 ± 0.003 | 0.836 ± 0.012 | 0.714 ± 0.023 | 0.156 ± 0.008 | yes | 315.50 |
 | bitcoin-otc | frozen | all | Majority | 10 | 5339 | 0.500 ± 0.000 | 0.462 ± 0.000 | 0.000 ± 0.000 | 0.127 ± 0.000 |  | 0.00 |
 | bitcoin-otc | frozen | all | SignedEdgeBank | 10 | 5339 | 0.500 ± 0.000 | 0.462 ± 0.000 | 0.000 ± 0.000 | 0.127 ± 0.000 |  | 0.01 |
@@ -208,6 +214,9 @@
 | wiki-rfa | stream | all | sgcn-static | 10 | 26577 | 0.506 ± 0.007 | 0.509 ± 0.008 | 0.209 ± 0.020 | 0.326 ± 0.036 |  | 150.08 |
 | wiki-rfa | stream | all | leskovec-refit | 10 | 26577 | 0.682 ± 0.000 | 0.627 ± 0.000 | 0.427 ± 0.000 | 0.274 ± 0.000 |  | 44.89 |
 | wiki-rfa | stream | all | status-refit | 10 | 26577 | 0.577 ± 0.000 | 0.533 ± 0.000 | 0.324 ± 0.000 | 0.311 ± 0.000 |  | 0.07 |
+| wiki-rfa | stream | all | DyGFormer | 1 | 26577 | 0.887 ± – | 0.773 ± – | 0.647 ± – | 0.147 ± – | yes | 7360.96 |
+| wiki-rfa | stream | all | SignDyG-reimpl | 1 | 26577 | 0.886 ± – | 0.772 ± – | 0.644 ± – | 0.267 ± – | yes | 4452.98 |
+| wiki-rfa | stream | all | TGN | 1 | 26577 | 0.892 ± – | 0.785 ± – | 0.670 ± – | 0.133 ± – | yes | 4462.30 |
 | wiki-rfa | stream | new_pair | Majority | 10 | 25715 | 0.500 ± 0.000 | 0.436 ± 0.000 | 0.000 ± 0.000 | 0.176 ± 0.000 |  | 0.00 |
 | wiki-rfa | stream | new_pair | SignedEdgeBank | 10 | 25715 | 0.500 ± 0.000 | 0.436 ± 0.000 | 0.000 ± 0.000 | 0.176 ± 0.000 |  | 0.03 |
 | wiki-rfa | stream | new_pair | SignedEdgeBank+Rev | 10 | 25715 | 0.509 ± 0.000 | 0.439 ± 0.000 | 0.008 ± 0.000 | 0.176 ± 0.000 |  | 0.05 |
@@ -224,6 +233,9 @@
 | wiki-rfa | stream | new_pair | sgcn-static | 10 | 25715 | 0.505 ± 0.007 | 0.507 ± 0.008 | 0.206 ± 0.020 | 0.327 ± 0.036 |  | 150.08 |
 | wiki-rfa | stream | new_pair | leskovec-refit | 10 | 25715 | 0.679 ± 0.000 | 0.624 ± 0.000 | 0.423 ± 0.000 | 0.278 ± 0.000 |  | 44.89 |
 | wiki-rfa | stream | new_pair | status-refit | 10 | 25715 | 0.573 ± 0.000 | 0.531 ± 0.000 | 0.321 ± 0.000 | 0.312 ± 0.000 |  | 0.07 |
+| wiki-rfa | stream | new_pair | DyGFormer | 1 | 25715 | 0.887 ± – | 0.772 ± – | 0.646 ± – | 0.146 ± – | yes | 7360.96 |
+| wiki-rfa | stream | new_pair | SignDyG-reimpl | 1 | 25715 | 0.886 ± – | 0.772 ± – | 0.643 ± – | 0.267 ± – | yes | 4452.98 |
+| wiki-rfa | stream | new_pair | TGN | 1 | 25715 | 0.893 ± – | 0.786 ± – | 0.672 ± – | 0.132 ± – | yes | 4462.30 |
 | wiki-rfa | stream | inductive | Majority | 10 | 24873 | 0.500 ± 0.000 | 0.436 ± 0.000 | 0.000 ± 0.000 | 0.175 ± 0.000 |  | 0.00 |
 | wiki-rfa | stream | inductive | SignedEdgeBank | 10 | 24873 | 0.515 ± 0.000 | 0.455 ± 0.000 | 0.039 ± 0.000 | 0.174 ± 0.000 |  | 0.03 |
 | wiki-rfa | stream | inductive | SignedEdgeBank+Rev | 10 | 24873 | 0.523 ± 0.000 | 0.458 ± 0.000 | 0.046 ± 0.000 | 0.174 ± 0.000 |  | 0.05 |
@@ -240,6 +252,9 @@
 | wiki-rfa | stream | inductive | sgcn-static | 10 | 24873 | 0.506 ± 0.007 | 0.507 ± 0.009 | 0.199 ± 0.021 | 0.322 ± 0.039 |  | 150.08 |
 | wiki-rfa | stream | inductive | leskovec-refit | 10 | 24873 | 0.687 ± 0.000 | 0.629 ± 0.000 | 0.428 ± 0.000 | 0.276 ± 0.000 |  | 44.89 |
 | wiki-rfa | stream | inductive | status-refit | 10 | 24873 | 0.577 ± 0.000 | 0.532 ± 0.000 | 0.319 ± 0.000 | 0.310 ± 0.000 |  | 0.07 |
+| wiki-rfa | stream | inductive | DyGFormer | 1 | 24873 | 0.890 ± – | 0.774 ± – | 0.648 ± – | 0.145 ± – | yes | 7360.96 |
+| wiki-rfa | stream | inductive | SignDyG-reimpl | 1 | 24873 | 0.888 ± – | 0.773 ± – | 0.644 ± – | 0.264 ± – | yes | 4452.98 |
+| wiki-rfa | stream | inductive | TGN | 1 | 24873 | 0.894 ± – | 0.788 ± – | 0.674 ± – | 0.131 ± – | yes | 4462.30 |
 | wiki-rfa | frozen | all | Majority | 10 | 26577 | 0.500 ± 0.000 | 0.436 ± 0.000 | 0.000 ± 0.000 | 0.176 ± 0.000 |  | 0.00 |
 | wiki-rfa | frozen | all | SignedEdgeBank | 10 | 26577 | 0.500 ± 0.000 | 0.437 ± 0.000 | 0.002 ± 0.000 | 0.176 ± 0.000 |  | 0.03 |
 | wiki-rfa | frozen | all | SignedEdgeBank+Rev | 10 | 26577 | 0.501 ± 0.000 | 0.437 ± 0.000 | 0.002 ± 0.000 | 0.176 ± 0.000 |  | 0.04 |
