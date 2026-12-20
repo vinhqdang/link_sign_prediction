@@ -131,6 +131,33 @@ def train_epoch(adapter, opt, crit, g, lo, hi, device, max_batches: int, aux_wei
     return float(np.mean(losses)) if losses else float("nan")
 
 
+def _ckpt_path(args, dataset: str, name: str, seed: int):
+    d = getattr(args, "ckpt_dir", None)
+    return Path(d) / f"{dataset}_{name}_s{seed}.pt" if d else None
+
+
+def _save_ckpt(path: Path, epoch: int, adapter, opt, best: dict, bad: int, fit_s: float) -> None:
+    """End-of-epoch checkpoint: weights, optimiser, best-so-far and early-stopping counter."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    torch.save({"epoch": epoch, "model": adapter.module.state_dict(), "opt": opt.state_dict(),
+                "best": best, "bad": bad, "fit_s": fit_s}, tmp)
+    tmp.replace(path)  # atomic, so a copy taken mid-write is never half a file
+
+
+def _load_ckpt(path: Path, adapter, opt, seed: int):
+    """Resume after the saved epoch. Weights, optimiser and early-stopping state are exact;
+    the random streams are re-seeded from (seed, epoch), so a resumed run is not bit-identical
+    to an uninterrupted one."""
+    c = torch.load(path, map_location="cpu", weights_only=False)
+    adapter.module.load_state_dict(c["model"])
+    opt.load_state_dict(c["opt"])
+    set_seed(seed * 1000 + c["epoch"])
+    if hasattr(adapter, "seed_rngs"):
+        adapter.seed_rngs(seed * 1000 + c["epoch"])
+    return c["epoch"] + 1, c["best"], c["bad"], c["fit_s"]
+
+
 def run_model(name: str, adapter, g: dict, ctx, split: dict, seed: int, args, device: str,
               out: Path, dataset: str) -> list[dict]:
     set_seed(seed)
@@ -150,7 +177,17 @@ def run_model(name: str, adapter, g: dict, ctx, split: dict, seed: int, args, de
     bad = 0
     fit_s = 0.0
     epochs_run = 0
-    for epoch in range(1, args.epochs + 1):
+    ckpt = _ckpt_path(args, dataset, name, seed)
+    start = 1
+    if ckpt is not None and ckpt.exists():
+        start, best, bad, fit_s = _load_ckpt(ckpt, adapter, opt, seed)
+        epochs_run = start - 1
+        LOG.info("%s %s seed=%d: resumed from %s after epoch %d (best epoch %d, val AUC %.4f)",
+                 dataset, name, seed, ckpt, epochs_run, best["epoch"], best["auc"])
+    stopped = bad >= args.patience
+    for epoch in range(start, args.epochs + 1):
+        if stopped:
+            break
         t0 = time.perf_counter()
         train_loss = train_epoch(adapter, opt, crit, g, 0, c1, device, args.max_train_batches,
                                  adapter.aux_weight)
@@ -171,7 +208,9 @@ def run_model(name: str, adapter, g: dict, ctx, split: dict, seed: int, args, de
             bad += 1
             if bad >= args.patience:
                 LOG.info("%s %s seed=%d: early stop after epoch %d", dataset, name, seed, epoch)
-                break
+                stopped = True
+        if ckpt is not None:
+            _save_ckpt(ckpt, epoch, adapter, opt, best, bad, fit_s)
 
     if best["state"] is None:
         raise RuntimeError("no epoch completed")
@@ -214,6 +253,8 @@ def parse_args(description: str, default_dataset: str, argv=None) -> argparse.Na
     p.add_argument("--epochs", type=int, default=MAX_EPOCHS, help="maximum epochs")
     p.add_argument("--patience", type=int, default=PATIENCE,
                    help="early-stopping patience on val AUC")
+    p.add_argument("--ckpt-dir", default=None,
+                   help="save an end-of-epoch checkpoint here and resume from it if present")
     p.add_argument("--max-train-batches", type=int, default=0,
                    help="smoke tests only: train on at most K batches per epoch (0 = all)")
     return p.parse_args(argv)
