@@ -74,7 +74,7 @@ METRICS = ["auc", "macro_f1", "f1_neg", "ap_neg", "logloss", "auc_inductive", "a
 
 MODEL_LABEL = {
     "SEMBA": "SEMBA", "PolarDSN": "PolarDSN", "IDP-DSN": "IDP-DSN",
-    "SignDyG-reimpl": "SignDyG (reimpl.)", "SignDyG-published": "SignDyG (published)",
+    "SignDyG-reimpl": "SignDyG (reimpl.)", "SignDyG-reimpl-noPW": "SignDyG (reimpl., no class weight)", "SignDyG-published": "SignDyG (published)",
     "TGN": "TGN (batch memory)", "TGN-timely": "TGN (timely memory)", "DyGFormer": "DyGFormer", "DyGFormer-delay": "DyGFormer-delay",
     "leskovec-static": "Degree+triad LR, frozen", "leskovec-refit": "Degree+triad LR, refitted",
     "leskovec-live": "Degree+triad LR", "LagBoost-D": "LagBoost-D",
@@ -86,7 +86,7 @@ MODEL_LABEL = {
 }
 FRESH_GROUPS = [
     ("Published dynamic signed models",
-     ["SEMBA", "PolarDSN", "IDP-DSN", "SignDyG-reimpl", "SignDyG-published"]),
+     ["SEMBA", "PolarDSN", "IDP-DSN", "SignDyG-reimpl", "SignDyG-reimpl-noPW", "SignDyG-published"]),
     ("Temporal graph models", ["TGN", "TGN-timely", "DyGFormer"]),
     ("Feature models", ["leskovec-static", "leskovec-live", "OptRep", "STEM-const", "STEM-full",
                         "STEM-N"]),
@@ -96,10 +96,10 @@ SIGNDYG_PUBLISHED_AUC = {"bitcoin-alpha": 0.811, "bitcoin-otc": 0.896}
 DELAY_MODELS = ["TGN-timely", "DyGFormer", "DyGFormer-delay", "leskovec-live", "OptRep", "STEM-full",
                 "STEM-N", "FreshLogit", "LagLogit", "FreshBoost", "LagBoost", "LagBoost-D",
                 "LagBoost-uniform", "LagBoost-matched"]
-METRICS_FRESH_MODELS = ["SignDyG-reimpl", "TGN", "TGN-timely", "DyGFormer", "STEM-full", "STEM-N", "FreshBoost",
+METRICS_FRESH_MODELS = ["SignDyG-reimpl", "SignDyG-reimpl-noPW", "TGN", "TGN-timely", "DyGFormer", "STEM-full", "STEM-N", "FreshBoost",
                         "LagBoost"]
 ABLATION_GROUPS = ["counters", "pair", "triads", "status", "spring", "gaps"]
-STRONG_OTHERS_A = ["TGN", "TGN-timely", "DyGFormer", "SignDyG-reimpl", "STEM-full", "STEM-N"]
+STRONG_OTHERS_A = ["TGN", "TGN-timely", "DyGFormer", "SignDyG-reimpl", "SignDyG-reimpl-noPW", "STEM-full", "STEM-N"]
 FAMILY_D_OTHERS = ["DyGFormer", "TGN-timely", "leskovec-live", "STEM-full", "STEM-N", "LagLogit", "DyGFormer-delay"]
 
 _LAG_RE = re.compile(r"^(?P<ds>[^_]+)_(?P<st>delay[a-z0-9]+)_(?P<model>.+)_s(?P<seed>\d+)\.npz$")
@@ -734,7 +734,8 @@ def delay_tex(lookup: dict) -> str:
         "deviation; superscript gives seeds when not 10. Mean is over the six regimes and shown "
         "only for complete rows. OptRep, CausalLR and the degree+triad model are nearly "
         "deterministic and were run with one seed here, so their delay-0 values can differ by 0.001 "
-        "from Table~\\ref{tab:fresh}. Bold: best in each column within a dataset block.",
+        "from Table~\\ref{tab:fresh}; the same holds for models with fewer seeds here. TGN is scored "
+        "with timely memory. Bold: best in each column within a dataset block.",
         "tab:delay", "lrrrrrrr", lines).replace(r"\small", r"\scriptsize")
 
 
@@ -871,7 +872,7 @@ def tests_tex(tests: pd.DataFrame) -> str:
         "the first model minus the second. Intervals (95\\%) and $p$-values come from a pigeonhole "
         "bootstrap over source and target nodes (1000 draws); $p$ is Holm-adjusted within a family. "
         "Family A comprises LagBoost against every other model of Table~\\ref{tab:fresh} on every "
-        "dataset; the strongest competitors are shown. Family B comprises all 24 rows shown.",
+        "dataset; the strongest competitors are shown. Family B comprises the 24 comparisons shown.",
         "tab:tests", "lrrrr", lines).replace(r"\small", r"\footnotesize\setlength{\tabcolsep}{3pt}")
 
 

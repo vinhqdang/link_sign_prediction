@@ -1,7 +1,7 @@
 \section{Introduction}
 Many online platforms record signed relations: a trader rates another trader, an editor supports or opposes a candidate, one community links to another with praise or hostility. Predicting the sign of the next relation helps to rank users, to warn of conflict and to detect abuse. Because these networks grow over time, recent work has moved from static graphs to event streams, and models with memory or attention over past events are now the usual approach~\cite{sharma2023semba,kim2024polardsn,hou2026idpdsn,wu2027signdyg}.
 
-These models are evaluated assuming that, when a query arrives at time $t$, every earlier event has already been observed and processed. A deployed predictor may not be in this position: logs can be shipped in batches, moderation takes time, and stored representations can be refreshed at intervals. A model that is accurate with immediate updates may be much weaker with a history that is one day old. The published numbers do not tell us by how much, or how to reduce the loss.
+These dynamic signed models are evaluated assuming that, when a query arrives at time $t$, every earlier event has already been observed and processed. A deployed predictor may not be in this position: logs can be shipped in batches, moderation takes time, and stored representations can be refreshed at intervals. A model that is accurate with immediate updates may be much weaker with a history that is one day old. The published numbers do not tell us by how much, or how to reduce the loss.
 
 We study this question with a single quantity, the observation delay $d$: at time $t$ the predictor sees only events with $t_i+d<t$. Three findings follow.
 
@@ -15,9 +15,9 @@ The same ensemble is also a strong predictor in the usual setting. With fresh hi
 
 Our contributions are:
 \begin{enumerate}
-\item an evaluation protocol for sign prediction with observation delay, with a frozen regime as the limiting case, and results for tree, linear and neural models on four networks;
-\item a decomposition of the loss under delay that gives a measurable lower bound on its avoidable part;
-\item \lag{}, which combines causal signed features with delay-randomised training, and a version of the same recipe for DyGFormer;
+\item an evaluation protocol for sign prediction with observation delay, with a frozen regime as the limiting case, and results on four networks for tree, linear and simple neural models, with temporal graph models on a subset of them;
+\item a decomposition of the loss under delay that gives a lower bound on the avoidable part of the risk at a given delay;
+\item \lag{}, which combines causal signed features with delay-randomised training, and a test of the same recipe in DyGFormer;
 \item an analysis of why short delays hurt, including where \lag{} fails.
 \end{enumerate}
 The general idea of training over several ages of information is not new (Section~\ref{sec:related}). What we add is its formulation for signed event streams, where the whole recent history disappears and the features have to be recomputed, and the measurement of how much is lost and how much can be recovered.

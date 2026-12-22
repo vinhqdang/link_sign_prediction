@@ -41,7 +41,7 @@ def main(files) -> int:
     head = r"""\begin{table}[t]
 \centering
 \footnotesize\setlength{\tabcolsep}{4pt}
-\caption{Other chronological cuts. Train gives the share of events used for training; the next 10\% are used for validation and the following 10\% for testing. Left: AUC at delay 0. Right: AUC of LagBoost minus AUC of FreshBoost by delay. Means over three seeds for LagBoost and FreshBoost.}
+\caption{Other chronological cuts. Train gives the share of events used for training; the next 10\% are used for validation and the following 10\% for testing. Left: AUC at delay 0. Right: AUC of LagBoost minus AUC of FreshBoost by delay. Means over three seeds for LagBoost and FreshBoost; one seed for CausalLR and CausalNN.}
 \label{tab:cuts}
 \begin{tabular}{llrrrrrrrrr}
 \toprule
