@@ -33,6 +33,16 @@ def main():
         out.append(f"\\newcommand{{\\diffASignDyG{DS[r.dataset]}}}{{{r.diff:.3f}}}")
     r = t[(t.family == "A") & (t.model_b == "DyGFormer") & (t.dataset == "bitcoin-alpha")].iloc[0]
     out.append(f"\\newcommand{{\\pADyGFormerAlpha}}{{adjusted $p={r.holm_p:.3f}$}}")
+    # range of the lead over the neural models at delay 0 (timely TGN where it was run)
+    a = t[(t.family == "A") & t["diff"].notna()].set_index(["dataset", "model_b"])
+    rows = []
+    for ds in DS:
+        tgn = "TGN-timely" if (ds, "TGN-timely") in a.index else "TGN"
+        rows += [a.loc[(ds, m)] for m in (tgn, "DyGFormer", "SignDyG-reimpl")]
+    out += [f"\\newcommand{{\\leadNeuralMin}}{{{min(r['diff'] for r in rows):.3f}}}",
+            f"\\newcommand{{\\leadNeuralMax}}{{{max(r['diff'] for r in rows):.3f}}}"]
+    print("neural comparisons:", len(rows), "CI excludes zero:", sum(r.ci_lo > 0 for r in rows),
+          "Holm < .05:", sum(r.holm_p < .05 for r in rows))
     (ROOT / "paper" / "numbers_extra.tex").write_text("\n".join(out) + "\n")
 
     L = [r"\begin{table}[t]\centering\small",

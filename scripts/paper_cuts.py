@@ -52,6 +52,17 @@ Dataset & Train & CausalLR & CausalNN & LagBoost & 0 & 1 & 7 & 30 & 90 & frozen 
 """
     (ROOT / "paper/tables/cuts.tex").write_text(
         head + "\n".join(lines) + "\n\\end{tabular}\n\\end{table}\n", encoding="utf-8")
+    u = m.unstack("model")
+    d = (u["LagBoost"] - u["FreshBoost"]).unstack("state")
+    fin = d[["delay1", "delay7", "delay30", "delay90"]]
+    base = b.unstack("model")[["STEM-full", "STEM-N"]].max(axis=1)
+    lead = (u["LagBoost"].xs("delay0", level="state") - base).dropna()
+    mac = {"cutsPos": int((fin > 0).sum().sum()), "cutsAll": int(fin.size),
+           "cutsZeroMax": f"{d['delay0'].abs().max():.3f}", "cutsLeadMin": f"{lead.min():.3f}",
+           "cutsLeadMax": f"{lead.max():.3f}", "cutsN": len(d)}
+    (ROOT / "paper/numbers_cuts.tex").write_text(
+        "".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in mac.items()), encoding="utf-8")
+    print(mac, "delay0 lead negative:", int((lead <= 0).sum()))
     return 0
 
 

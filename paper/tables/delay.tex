@@ -10,11 +10,14 @@ Model & \multicolumn{6}{c}{Observation delay (days)} & \\
  & 0 & 1 & 7 & 30 & 90 & frozen & Mean \\
 \midrule
 \multicolumn{8}{l}{\emph{Alpha}} \\
+TGN (timely memory) & 0.835$^{1}$ & 0.830$^{1}$ & 0.789$^{1}$ & 0.743$^{1}$ & \textbf{0.746}$^{1}$ & \textbf{0.591}$^{1}$ & 0.756 \\
+DyGFormer & 0.820$^{1}$ & 0.815$^{1}$ & 0.783$^{1}$ & 0.728$^{1}$ & 0.697$^{1}$ & 0.547$^{1}$ & 0.732 \\
+DyGFormer-delay & 0.821$^{1}$ & 0.816$^{1}$ & 0.786$^{1}$ & 0.737$^{1}$ & 0.699$^{1}$ & 0.514$^{1}$ & 0.729 \\
 Degree+triad LR & 0.855$^{1}$ & 0.847$^{1}$ & 0.824$^{1}$ & 0.769$^{1}$ & 0.716$^{1}$ & 0.471$^{1}$ & 0.747 \\
 OptRep & 0.684$^{1}$ & 0.679$^{1}$ & 0.664$^{1}$ & 0.637$^{1}$ & 0.598$^{1}$ & 0.440$^{1}$ & 0.617 \\
 CausalLR & 0.864$^{1}$ & 0.857$^{1}$ & 0.828$^{1}$ & 0.765$^{1}$ & 0.717$^{1}$ & 0.497$^{1}$ & 0.755 \\
-CausalNN & 0.860{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.854{\scriptsize\,$\pm$\,0.002}$^{3}$ & 0.826{\scriptsize\,$\pm$\,0.007}$^{3}$ & 0.759{\scriptsize\,$\pm$\,0.012}$^{3}$ & \textbf{0.719}{\scriptsize\,$\pm$\,0.015}$^{3}$ & 0.560{\scriptsize\,$\pm$\,0.014}$^{3}$ & 0.763 \\
-FreshLogit & 0.870{\scriptsize\,$\pm$\,0.000} & 0.864{\scriptsize\,$\pm$\,0.000} & 0.835{\scriptsize\,$\pm$\,0.000} & 0.781{\scriptsize\,$\pm$\,0.000} & 0.718{\scriptsize\,$\pm$\,0.000} & \textbf{0.569}{\scriptsize\,$\pm$\,0.000} & 0.773 \\
+CausalNN & 0.860{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.854{\scriptsize\,$\pm$\,0.002}$^{3}$ & 0.826{\scriptsize\,$\pm$\,0.007}$^{3}$ & 0.759{\scriptsize\,$\pm$\,0.012}$^{3}$ & 0.719{\scriptsize\,$\pm$\,0.015}$^{3}$ & 0.560{\scriptsize\,$\pm$\,0.014}$^{3}$ & 0.763 \\
+FreshLogit & 0.870{\scriptsize\,$\pm$\,0.000} & 0.864{\scriptsize\,$\pm$\,0.000} & 0.835{\scriptsize\,$\pm$\,0.000} & 0.781{\scriptsize\,$\pm$\,0.000} & 0.718{\scriptsize\,$\pm$\,0.000} & 0.569{\scriptsize\,$\pm$\,0.000} & 0.773 \\
 LagLogit & 0.859{\scriptsize\,$\pm$\,0.006} & 0.854{\scriptsize\,$\pm$\,0.005} & 0.826{\scriptsize\,$\pm$\,0.005} & 0.775{\scriptsize\,$\pm$\,0.007} & 0.712{\scriptsize\,$\pm$\,0.010} & 0.567{\scriptsize\,$\pm$\,0.009} & 0.766 \\
 FreshBoost & 0.874{\scriptsize\,$\pm$\,0.001} & 0.868{\scriptsize\,$\pm$\,0.001} & 0.829{\scriptsize\,$\pm$\,0.001} & 0.751{\scriptsize\,$\pm$\,0.002} & 0.675{\scriptsize\,$\pm$\,0.003} & 0.568{\scriptsize\,$\pm$\,0.003} & 0.761 \\
 LagBoost & \textbf{0.879}{\scriptsize\,$\pm$\,0.001} & \textbf{0.873}{\scriptsize\,$\pm$\,0.001} & 0.842{\scriptsize\,$\pm$\,0.001} & 0.784{\scriptsize\,$\pm$\,0.003} & 0.713{\scriptsize\,$\pm$\,0.005} & 0.554{\scriptsize\,$\pm$\,0.009} & 0.774 \\
@@ -23,6 +26,8 @@ LagBoost-uniform & \textbf{0.879}{\scriptsize\,$\pm$\,0.001} & 0.872{\scriptsize
 LagBoost-matched & 0.874{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.869{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.836{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.798}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.702{\scriptsize\,$\pm$\,0.002}$^{3}$ & 0.552{\scriptsize\,$\pm$\,0.006}$^{3}$ & 0.772 \\
 \midrule
 \multicolumn{8}{l}{\emph{OTC}} \\
+DyGFormer & 0.908$^{1}$ & 0.822$^{1}$ & 0.803$^{1}$ & 0.788$^{1}$ & 0.754$^{1}$ & 0.577$^{1}$ & 0.775 \\
+DyGFormer-delay & 0.892$^{1}$ & 0.831$^{1}$ & 0.817$^{1}$ & 0.806$^{1}$ & 0.779$^{1}$ & 0.635$^{1}$ & 0.793 \\
 Degree+triad LR & 0.888$^{1}$ & 0.857$^{1}$ & 0.843$^{1}$ & 0.819$^{1}$ & 0.788$^{1}$ & 0.644$^{1}$ & 0.806 \\
 OptRep & 0.840$^{1}$ & 0.800$^{1}$ & 0.785$^{1}$ & 0.754$^{1}$ & 0.719$^{1}$ & 0.481$^{1}$ & 0.730 \\
 CausalLR & 0.919$^{1}$ & 0.852$^{1}$ & 0.825$^{1}$ & 0.804$^{1}$ & 0.761$^{1}$ & 0.545$^{1}$ & 0.784 \\
@@ -39,24 +44,27 @@ LagBoost-matched & \textbf{0.941}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.879{\scri
 Degree+triad LR & 0.877$^{1}$ & 0.740$^{1}$ & 0.687$^{1}$ & 0.685$^{1}$ & 0.670$^{1}$ & 0.549$^{1}$ & 0.701 \\
 OptRep & 0.879$^{1}$ & 0.738$^{1}$ & 0.694$^{1}$ & 0.689$^{1}$ & 0.673$^{1}$ & 0.535$^{1}$ & 0.701 \\
 CausalLR & 0.902$^{1}$ & 0.790$^{1}$ & 0.719$^{1}$ & 0.711$^{1}$ & 0.692$^{1}$ & 0.544$^{1}$ & 0.726 \\
-CausalNN & 0.906$^{1}$ & 0.802$^{1}$ & 0.717$^{1}$ & 0.711$^{1}$ & 0.696$^{1}$ & 0.535$^{1}$ & 0.728 \\
-FreshLogit & 0.905{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.788{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.709{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.701{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.683{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.522{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.718 \\
-LagLogit & 0.902{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.802{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.737}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.730{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.718{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.564{\scriptsize\,$\pm$\,0.003}$^{3}$ & 0.742 \\
-FreshBoost & \textbf{0.911}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.804{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.706{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.702{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.694{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.538{\scriptsize\,$\pm$\,0.003}$^{3}$ & 0.726 \\
-LagBoost & \textbf{0.911}{\scriptsize\,$\pm$\,0.000}$^{4}$ & 0.813{\scriptsize\,$\pm$\,0.000}$^{4}$ & 0.736{\scriptsize\,$\pm$\,0.001}$^{4}$ & \textbf{0.731}{\scriptsize\,$\pm$\,0.001}$^{4}$ & \textbf{0.725}{\scriptsize\,$\pm$\,0.001}$^{4}$ & 0.581{\scriptsize\,$\pm$\,0.001}$^{3}$ & \textbf{0.749} \\
-LagBoost-D & \textbf{0.911}$^{1}$ & 0.813$^{1}$ & 0.735$^{1}$ & 0.730$^{1}$ & 0.724$^{1}$ & \textbf{0.583}$^{1}$ & \textbf{0.749} \\
-LagBoost-uniform & 0.909{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.813{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.736{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.730{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.721{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.582{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.748 \\
+CausalNN & 0.905{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.800{\scriptsize\,$\pm$\,0.002}$^{3}$ & 0.720{\scriptsize\,$\pm$\,0.002}$^{3}$ & 0.713{\scriptsize\,$\pm$\,0.002}$^{3}$ & 0.699{\scriptsize\,$\pm$\,0.003}$^{3}$ & 0.539{\scriptsize\,$\pm$\,0.006}$^{3}$ & 0.729 \\
+FreshLogit & 0.905{\scriptsize\,$\pm$\,0.000} & 0.788{\scriptsize\,$\pm$\,0.000} & 0.709{\scriptsize\,$\pm$\,0.000} & 0.701{\scriptsize\,$\pm$\,0.000} & 0.683{\scriptsize\,$\pm$\,0.000} & 0.522{\scriptsize\,$\pm$\,0.000} & 0.718 \\
+LagLogit & 0.902{\scriptsize\,$\pm$\,0.000} & 0.802{\scriptsize\,$\pm$\,0.000} & 0.736{\scriptsize\,$\pm$\,0.001} & 0.730{\scriptsize\,$\pm$\,0.001} & 0.717{\scriptsize\,$\pm$\,0.001} & 0.564{\scriptsize\,$\pm$\,0.003} & 0.742 \\
+FreshBoost & \textbf{0.911}{\scriptsize\,$\pm$\,0.000} & 0.804{\scriptsize\,$\pm$\,0.000} & 0.706{\scriptsize\,$\pm$\,0.001} & 0.702{\scriptsize\,$\pm$\,0.001} & 0.694{\scriptsize\,$\pm$\,0.001} & 0.537{\scriptsize\,$\pm$\,0.002} & 0.726 \\
+LagBoost & \textbf{0.911}{\scriptsize\,$\pm$\,0.000} & 0.813{\scriptsize\,$\pm$\,0.000} & 0.735{\scriptsize\,$\pm$\,0.001} & \textbf{0.731}{\scriptsize\,$\pm$\,0.001} & \textbf{0.725}{\scriptsize\,$\pm$\,0.001} & 0.581{\scriptsize\,$\pm$\,0.001} & 0.749 \\
+LagBoost-D & \textbf{0.911}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.813{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.736{\scriptsize\,$\pm$\,0.001}$^{3}$ & \textbf{0.731}{\scriptsize\,$\pm$\,0.001}$^{3}$ & \textbf{0.725}{\scriptsize\,$\pm$\,0.001}$^{3}$ & \textbf{0.585}{\scriptsize\,$\pm$\,0.002}$^{3}$ & \textbf{0.750} \\
+LagBoost-uniform & 0.910{\scriptsize\,$\pm$\,0.000} & 0.813{\scriptsize\,$\pm$\,0.000} & 0.736{\scriptsize\,$\pm$\,0.000} & 0.730{\scriptsize\,$\pm$\,0.000} & 0.721{\scriptsize\,$\pm$\,0.001} & 0.582{\scriptsize\,$\pm$\,0.002} & 0.749 \\
 LagBoost-matched & \textbf{0.911}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.814}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.737}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.725{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.711{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.570{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.745 \\
 \midrule
 \multicolumn{8}{l}{\emph{Reddit}} \\
+Degree+triad LR & 0.768$^{1}$ & 0.766$^{1}$ & 0.764$^{1}$ & 0.761$^{1}$ & 0.760$^{1}$ & 0.737$^{1}$ & 0.759 \\
 OptRep & 0.685$^{1}$ & 0.681$^{1}$ & 0.676$^{1}$ & 0.661$^{1}$ & 0.641$^{1}$ & 0.610$^{1}$ & 0.659 \\
 CausalLR & 0.780$^{1}$ & 0.779$^{1}$ & 0.778$^{1}$ & 0.775$^{1}$ & 0.771$^{1}$ & 0.744$^{1}$ & 0.771 \\
-FreshLogit & 0.785{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.780{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.777{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.771{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.765{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.741{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.770 \\
-LagLogit & 0.784{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.781{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.779{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.773{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.767{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.743{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.771 \\
-FreshBoost & \textbf{0.795}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.788{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.786{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.780{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.775{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.745{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.778 \\
-LagBoost & \textbf{0.795}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.789}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.787}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.781}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.777{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.749{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.779 \\
-LagBoost-uniform & 0.793{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.789}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.787}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.781}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.777{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.750}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.779 \\
-LagBoost-matched & \textbf{0.795}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.788{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.787}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.781}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.778}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.749{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.780} \\
+CausalNN & 0.784{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.782{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.781{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.777{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.773{\scriptsize\,$\pm$\,0.001}$^{3}$ & \textbf{0.752}{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.775 \\
+FreshLogit & 0.785{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.780{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.777{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.771{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.765{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.741{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.770 \\
+LagLogit & 0.785{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.781{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.779{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.774{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.768{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.743{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.771 \\
+FreshBoost & \textbf{0.795}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.788{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.786{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.780{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.775{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.745{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.778 \\
+LagBoost & \textbf{0.795}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.789}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.787}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.781}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.777{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.749{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.779 \\
+LagBoost-D & \textbf{0.795}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.789}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.787}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.781}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.777{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.749{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.780} \\
+LagBoost-uniform & 0.793{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.789}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.787}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.781}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.777{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.750{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.779 \\
+LagBoost-matched & \textbf{0.795}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.788{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.787}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.781}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.778}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.750{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.780} \\
 \bottomrule
 \end{tabular}
 \end{table}
