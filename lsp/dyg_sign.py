@@ -53,6 +53,12 @@ The data, split, subsets, threshold and output files are those of ``lsp.run_stre
   model is named ``DyGFormer-delay`` and checkpoints are chosen on the mean val AUC over
   ``--eval-delays``.
 
+* ``--resume`` (off by default): after every epoch the full training state is written atomically
+  to ``<out>/<dataset>_<label>_s<seed>.resume.pt``. A later run with ``--resume`` continues from
+  the next epoch if the file's configuration (backbone, state, max epochs, patience, lr, batch
+  size, batch cap, delay regimes, split sizes) matches; otherwise it starts fresh with a warning.
+  A run that had already stopped early stays stopped. The file is kept after the run.
+
 Outputs in ``--out``: ``results.csv`` (merged by dataset, model, seed, subset and state, as in
 ``run_stream``), ``summary.md``, and with ``--save-preds`` the ``preds/`` directory.
 """
@@ -62,6 +68,8 @@ from __future__ import annotations
 import argparse
 import copy
 import logging
+import os
+import random
 import sys
 import time
 from pathlib import Path
@@ -431,6 +439,60 @@ def _to_cpu(obj):
     return obj
 
 
+RESUME_VERSION = 1
+
+
+def _resume_path(out: Path, dataset: str, label: str, seed: int) -> Path:
+    return out / f"{dataset}_{label}_s{seed}.resume.pt"
+
+
+def _save_resume(path: Path, payload: dict) -> None:
+    """Write the resume file atomically: a temporary file, then os.replace."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    torch.save(payload, tmp)
+    os.replace(tmp, path)
+
+
+def _load_resume(path: Path, config: dict):
+    """The saved payload if it exists and its configuration matches, else None (with a warning
+    when a file exists but cannot be used)."""
+    if not path.exists():
+        return None
+    try:
+        ck = torch.load(path, map_location="cpu", weights_only=False)
+    except Exception as e:  # unreadable or truncated file
+        LOG.warning("resume file %s cannot be read (%s); starting fresh", path, e)
+        return None
+    if ck.get("version") != RESUME_VERSION:
+        LOG.warning("resume file %s has version %r; starting fresh", path, ck.get("version"))
+        return None
+    saved = ck.get("config", {})
+    diff = sorted(k for k in set(saved) | set(config) if saved.get(k) != config.get(k))
+    if diff:
+        LOG.warning("resume file %s has a different configuration (%s); starting fresh",
+                    path, ", ".join(diff))
+        return None
+    return ck
+
+
+def _rng_state() -> dict:
+    """Python, NumPy and torch generator states (plus CUDA when it is in use)."""
+    st = {"python": random.getstate(), "numpy": np.random.get_state(),
+          "torch": torch.get_rng_state()}
+    if torch.cuda.is_available():
+        st["cuda"] = torch.cuda.get_rng_state_all()
+    return st
+
+
+def _set_rng_state(st: dict) -> None:
+    random.setstate(st["python"])
+    np.random.set_state(st["numpy"])
+    torch.set_rng_state(st["torch"])
+    if "cuda" in st and torch.cuda.is_available():
+        torch.cuda.set_rng_state_all(st["cuda"])
+
+
 # ---------------------------------------------------------------------------
 # One model, one seed
 # ---------------------------------------------------------------------------
@@ -558,7 +620,33 @@ def run_model(name: str, dataset: str, g: dict, ctx, split: dict, seed: int, arg
     bad = 0
     fit_s = 0.0
     epochs_run = 0
-    for epoch in range(1, args.epochs + 1):
+    resume = bool(getattr(args, "resume", False))
+    resume_cfg = {"version": RESUME_VERSION, "backbone": name, "state": state, "label": label,
+                  "max_epochs": args.epochs, "patience": args.patience, "lr": LR,
+                  "batch_size": BATCH_SIZE, "max_train_batches": max_batches,
+                  "train_regimes": [tuple(r) for r in train_regimes],
+                  "eval_regimes": [tuple(r) for r in eval_regimes],
+                  "c1": c1, "c2": c2, "n": n}
+    resume_path = _resume_path(out, dataset, label, seed)
+    start, stopped = 1, False
+    if resume:
+        ck = _load_resume(resume_path, resume_cfg)
+        if ck is not None:
+            # the model, head and optimiser are rebuilt above, so the load replaces their state
+            bb.load_state_dict(ck["model"])
+            head.load_state_dict(ck["head"])
+            opt.load_state_dict(ck["optimizer"])
+            best, bad, fit_s = ck["best"], ck["bad"], ck["fit_s"]
+            epochs_run, stopped = ck["epoch"], ck["stopped"]
+            start = ck["epoch"] + 1
+            _set_rng_state(ck["rng"])  # after every draw made while building the model
+            LOG.info("%s %s seed=%d: resumed from %s after epoch %d%s", dataset, name, seed,
+                     resume_path, epochs_run, " (early stop had been reached)" if stopped else "")
+        else:
+            LOG.info("%s %s seed=%d: no usable resume file; training from epoch 1", dataset,
+                     name, seed)
+    epochs_iter = () if stopped else range(start, args.epochs + 1)
+    for epoch in epochs_iter:
         t0 = time.perf_counter()
         if plan is not None:
             plan.new_epoch(epoch, seed)
@@ -597,7 +685,15 @@ def run_model(name: str, dataset: str, g: dict, ctx, split: dict, seed: int, arg
             bad += 1
             if bad >= args.patience:
                 LOG.info("%s %s seed=%d: early stop after epoch %d", dataset, name, seed, epoch)
-                break
+                stopped = True
+        if resume:  # all draws of this epoch are done; the state below continues the next one
+            _save_resume(resume_path, {
+                "version": RESUME_VERSION, "config": resume_cfg, "epoch": epoch,
+                "stopped": stopped, "bad": bad, "fit_s": fit_s, "best": _to_cpu(best),
+                "model": _to_cpu(bb.state_dict()), "head": _to_cpu(head.state_dict()),
+                "optimizer": _to_cpu(opt.state_dict()), "rng": _rng_state()})
+        if stopped:
+            break
 
     # restore the best checkpoint; the final passes stream val then test from its training memory
     bb.load_state_dict(best["state"])
@@ -708,6 +804,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--save-ckpt", action="store_true",
                    help="save the best state, head and TGN memory (CPU) to "
                    "<out>/<dataset>_<model>_s<seed>.pt")
+    p.add_argument("--resume", action="store_true",
+                   help="write <out>/<dataset>_<label>_s<seed>.resume.pt after every epoch and "
+                   "continue from it when its configuration matches (kept after the run)")
     p.add_argument("--train-delays", nargs="+", default=None, metavar="D",
                    help="DyGFormer only: each training row draws one of these regimes per epoch "
                    "(uniformly over the list; repeat a value to give it more weight); "

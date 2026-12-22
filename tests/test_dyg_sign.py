@@ -563,3 +563,125 @@ def test_run_model_without_save_ckpt_writes_no_checkpoint(tmp_path):
                            state="stream", eval_regimes=[], train_regimes=[])
     dg.run_model("TGN", "synthetic", g, ctx, split, 0, args, "cpu", tmp_path)
     assert not list(tmp_path.glob("*.pt"))
+
+
+# ---------------------------------------------------------------------------
+# --resume: an interrupted and resumed run equals an uninterrupted one
+# ---------------------------------------------------------------------------
+
+class _Killed(RuntimeError):
+    """Stands in for a crash between two epochs."""
+
+
+def _resume_args(**kw):
+    base = dict(epochs=4, max_train_batches=2, save_preds=True, patience=20, state="stream",
+                eval_regimes=[], train_regimes=[], resume=False)
+    base.update(kw)
+    return SimpleNamespace(**base)
+
+
+def _run(name, g, ctx, split, out, args):
+    return dg.run_model(name, "synthetic", g, ctx, split, 0, args, "cpu", out)
+
+
+def _interrupt_after(monkeypatch, k: int):
+    """Make the (k+1)-th call to train_epoch crash, i.e. after epoch k has been saved."""
+    real = dg.train_epoch
+    calls = {"n": 0}
+
+    def flaky(*a, **kw):
+        calls["n"] += 1
+        if calls["n"] == k + 1:
+            raise _Killed()
+        return real(*a, **kw)
+
+    monkeypatch.setattr(dg, "train_epoch", flaky)
+    return real
+
+
+def _assert_same_outputs(a_dir, b_dir, a_rows, b_rows):
+    """Metrics and hyperparameters equal (timings excluded), test probabilities bitwise equal."""
+    drop = {"fit_s", "featurize_s"}
+    assert len(a_rows) == len(b_rows) > 0
+    for ra, rb in zip(a_rows, b_rows):
+        np.testing.assert_equal({k: v for k, v in ra.items() if k not in drop},
+                                {k: v for k, v in rb.items() if k not in drop})
+    a_files = sorted(p.name for p in (a_dir / "preds").iterdir())
+    assert a_files == sorted(p.name for p in (b_dir / "preds").iterdir())
+    for fname in a_files:
+        za, zb = np.load(a_dir / "preds" / fname), np.load(b_dir / "preds" / fname)
+        assert sorted(za.files) == sorted(zb.files)
+        for key in za.files:
+            np.testing.assert_array_equal(za[key], zb[key], err_msg=f"{fname}:{key}")
+
+
+RESUME_CASES = {
+    "TGN": ("TGN", [], []),
+    "DyGFormer": ("DyGFormer", [], []),
+    "DyGFormer-delay": ("DyGFormer", ["0", "1"], ["0", "1"]),
+}
+
+
+@pytest.mark.parametrize("case", list(RESUME_CASES))
+def test_interrupted_then_resumed_run_equals_uninterrupted(tmp_path, monkeypatch, case):
+    name, eval_tok, train_tok = RESUME_CASES[case]
+    df, n, split = _split_df(seed=31, m=900)
+    g = dg.build_graph(df, n, split, "stream")
+    ctx = dg.make_ctx(df, n, split, seed=0, graph_s=0.0)
+    eval_regimes = dg.parse_regimes(eval_tok)
+    train_regimes = dg.parse_regimes(train_tok, repeats=True)
+
+    base_dir, res_dir = tmp_path / "base", tmp_path / "resumed"
+    base_rows = _run(name, g, ctx, split, base_dir,
+                     _resume_args(eval_regimes=eval_regimes, train_regimes=train_regimes))
+    assert not list(base_dir.glob("*.resume.pt"))  # without the flag nothing is written
+
+    real = _interrupt_after(monkeypatch, k=2)
+    with pytest.raises(_Killed):
+        _run(name, g, ctx, split, res_dir,
+             _resume_args(eval_regimes=eval_regimes, train_regimes=train_regimes, resume=True))
+    monkeypatch.setattr(dg, "train_epoch", real)
+    label = "DyGFormer-delay" if train_regimes else name
+    resume_file = res_dir / f"synthetic_{label}_s0.resume.pt"
+    assert resume_file.exists() and not list(res_dir.glob("*.tmp"))
+
+    res_rows = _run(name, g, ctx, split, res_dir,
+                    _resume_args(eval_regimes=eval_regimes, train_regimes=train_regimes,
+                                 resume=True))
+    assert resume_file.exists()  # kept after the run
+    _assert_same_outputs(base_dir, res_dir, base_rows, res_rows)
+
+
+def test_resume_file_with_other_configuration_starts_fresh(tmp_path, monkeypatch, caplog):
+    df, n, split = _split_df(seed=32, m=900)
+    g = dg.build_graph(df, n, split, "stream")
+    ctx = dg.make_ctx(df, n, split, seed=0, graph_s=0.0)
+    real = _interrupt_after(monkeypatch, k=2)
+    with pytest.raises(_Killed):
+        _run("TGN", g, ctx, split, tmp_path, _resume_args(epochs=4, resume=True))
+    monkeypatch.setattr(dg, "train_epoch", real)
+
+    # a different epoch budget does not match the file: the run starts over
+    fresh_rows = _run("TGN", g, ctx, split, tmp_path / "fresh", _resume_args(epochs=3))
+    caplog.set_level("WARNING", logger="lsp.dyg_sign")
+    rows = _run("TGN", g, ctx, split, tmp_path, _resume_args(epochs=3, resume=True))
+    assert any("different configuration" in r.message and "max_epochs" in r.message
+               for r in caplog.records)
+    _assert_same_outputs(tmp_path / "fresh", tmp_path, fresh_rows, rows)
+
+
+def test_resume_after_early_stop_skips_training(tmp_path, monkeypatch):
+    df, n, split = _split_df(seed=33, m=900)
+    g = dg.build_graph(df, n, split, "stream")
+    ctx = dg.make_ctx(df, n, split, seed=0, graph_s=0.0)
+    first = _run("DyGFormer", g, ctx, split, tmp_path,
+                 _resume_args(epochs=8, patience=1, resume=True))
+    assert json.loads(first[0]["hyperparams"])["epochs_run"] < 8  # early stopping happened
+
+    calls = []
+    real = dg.train_epoch
+    monkeypatch.setattr(dg, "train_epoch", lambda *a, **kw: calls.append(1) or real(*a, **kw))
+    again = _run("DyGFormer", g, ctx, split, tmp_path,
+                 _resume_args(epochs=8, patience=1, resume=True))
+    assert calls == []  # the stop is remembered, so no epoch is trained again
+    _assert_same_outputs(tmp_path, tmp_path, first, again)
