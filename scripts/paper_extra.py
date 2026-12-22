@@ -37,6 +37,16 @@ def main():
                 f"\\newcommand{{\\dygCI{k}}}{{[${r.ci_lo:+.3f}$, ${r.ci_hi:+.3f}$]}}"]
         print("C", r.dataset, r.state, r.n_seeds_a, r.n_seeds_b, round(r.diff, 4), round(r.ci_lo, 4),
               round(r.ci_hi, 4), round(r.holm_p, 4))
+    fd = t[(t.family == "D") & t["diff"].notna()]
+    fin, fro = fd[~fd.state.isin(["delay0", "delayfrozen"])], fd[fd.state == "delayfrozen"]
+    out += [f"\\newcommand{{\\famDSig}}{{{int(((fin.holm_p < .05) & (fin['diff'] > 0)).sum())}}}",
+            f"\\newcommand{{\\famDAll}}{{{len(fin)}}}",
+            f"\\newcommand{{\\famDFrozenSig}}{{{int((fro.holm_p < .05).sum())}}}"]
+    print("family D", len(fin), "worse and significant:", int(((fd.holm_p < .05) & (fd["diff"] < 0)).sum()),
+          fin[fin.holm_p < .05].groupby("state").size().to_dict())
+    n = pd.read_csv(ROOT / "results/lag/metrics_summary.csv") if (ROOT / "results/lag/metrics_summary.csv").exists() else None
+    q = n[(n.metric == "auc") & (n.model == "TGN-timely") & (n.dataset == "bitcoin-otc") & (n.state == "delay1")]
+    out.append(f"\\newcommand{{\\nTGNtimelyOtc}}{{{ {1: 'one seed', 2: 'two seeds', 3: 'three seeds'}[int(q.n_seeds.iloc[0])]}}}")
     r = t[(t.family == "A") & (t.model_b == "DyGFormer") & (t.dataset == "bitcoin-alpha")].iloc[0]
     out.append(f"\\newcommand{{\\pADyGFormerAlpha}}{{adjusted $p={r.holm_p:.3f}$}}")
     # range of the lead over the neural models at delay 0 (timely TGN where it was run)

@@ -1,7 +1,7 @@
 \begin{table}[t]
 \centering
 \scriptsize\setlength{\tabcolsep}{2.5pt}
-\caption{Paired AUC comparisons on seed-averaged probabilities, full test set. $\Delta$AUC is the first model minus the second. Intervals (95\%) and $p$-values come from a pigeonhole bootstrap over source and target nodes (1000 draws); $p$ is Holm-adjusted within a family. Family A comprises LagBoost against every other model of Table~\ref{tab:fresh} on every dataset; the strongest competitors are shown. Family B comprises the 24 comparisons shown. Differences can deviate by about 0.001 from those of the seed means in the other tables.}
+\caption{Paired AUC comparisons on seed-averaged probabilities, full test set. $\Delta$AUC is the first model minus the second. Intervals (95\%) and $p$-values come from a pigeonhole bootstrap over source and target nodes (1000 draws); $p$ is Holm-adjusted within a family. Family A comprises LagBoost against every other model of Table~\ref{tab:fresh} on every dataset; the strongest competitors are shown. Family B comprises the 24 comparisons shown. Averaging predictions over seeds can raise the AUC of a model, so the differences can be smaller than those between the seed means in Table~\ref{tab:fresh}, by up to about 0.006 for the models shown.}
 \label{tab:tests}
 \begin{tabular}{lrrrr}
 \toprule

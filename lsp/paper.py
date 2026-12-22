@@ -708,7 +708,7 @@ def fresh_tex(lookup: dict) -> str:
     return _table(
         "Test AUC with fresh history (delay 0). Mean over seeds, small $\\pm$ is the standard "
         "deviation; superscript gives the number of seeds when it is not 10. Bold: best in each "
-        "column; underlined: second best. Published SignDyG values are quoted from the original paper.",
+        "column; underlined: second best. Published SignDyG values are quoted from the original paper. The frozen degree+triad model is shown for contrast; it does not see events after the training part.",
         "tab:fresh", "lrrrr", lines)
 
 
@@ -746,7 +746,7 @@ def delay_tex(lookup: dict) -> str:
         "Test AUC under observation delay. Mean over seeds, small $\\pm$ is the standard "
         "deviation; superscript gives seeds when not 10. Mean is over the six regimes and shown "
         "only for complete rows. OptRep, CausalLR and the degree+triad model are nearly "
-        "deterministic and were run with one seed here, so their delay-0 values can differ by 0.001 "
+        "deterministic and were run with one seed here, so their delay-0 values can differ by up to 0.002 "
         "from Table~\\ref{tab:fresh}; the same holds for models with fewer seeds here. TGN is scored "
         "with timely memory. Bold: best in each column within a dataset block.",
         "tab:delay", "lrrrrrrr", lines).replace(r"\small", r"\scriptsize")
@@ -886,7 +886,9 @@ def tests_tex(tests: pd.DataFrame) -> str:
         "bootstrap over source and target nodes (1000 draws); $p$ is Holm-adjusted within a family. "
         "Family A comprises LagBoost against every other model of Table~\\ref{tab:fresh} on every "
         "dataset; the strongest competitors are shown. Family B comprises the 24 comparisons shown. "
-        "Differences can deviate by about 0.001 from those of the seed means in the other tables.",
+        "Averaging predictions over seeds can raise the AUC of a model, so the differences can be "
+        "smaller than those between the seed means in Table~\\ref{tab:fresh}, by up to about 0.006 "
+        "for the models shown.",
         "tab:tests", "lrrrr", lines).replace(r"\small", r"\scriptsize\setlength{\tabcolsep}{2.5pt}")
 
 
