@@ -41,7 +41,10 @@ def _style(ax):
 
 def delay_figure():
     m = pd.read_csv(ROOT / "results" / "lag" / "metrics.csv")
-    auc = m.groupby(["dataset", "model", "state"])["auc"].mean()
+    m = m[m.metric == "auc"]
+    m = m.groupby(["dataset", "model", "state", "source"])["value"].agg(["mean", "size"]).reset_index()
+    m = m.sort_values("size").groupby(["dataset", "model", "state"]).last()  # most seeds
+    auc = m["mean"]
     fig, axes = plt.subplots(1, 4, figsize=(7.0, 2.25), sharey=True)
     for ax, (ds, title) in zip(axes, DATASETS):
         for model, label, col, mk, ls in SERIES:

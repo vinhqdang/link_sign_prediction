@@ -1,0 +1,58 @@
+\section{Results}\label{sec:results}
+
+\subsection{Accuracy with fresh histories}
+Table~\ref{tab:fresh} gives test AUC at delay 0, the setting used in earlier work. \lag{} and \fresh{} have the highest AUC on all four networks. \lag{} exceeds the best published dynamic signed model in our runs, the reimplemented SignDyG, by 0.053 on Bitcoin-Alpha, 0.025 on Bitcoin-OTC, 0.023 on Wiki-RfA and 0.017 on Reddit (Table~\ref{tab:tests}). It also exceeds TGN and DyGFormer on every network. All these differences remain significant after Holm's correction, and the bootstrap intervals over source nodes exclude zero. The margin over the values published for SignDyG is larger.
+
+The strongest competitors are not neural models with memory. Logistic regression on the same family of causal features at one time scale (CausalLR) and a small network on the same features (CausalNN) are closer to \lag{} than any published model. On Bitcoin-Alpha their difference from \lag{} is not significant after correction. Most of the accuracy at delay 0 therefore comes from the causal features. Trees over several time scales add 0.009 to 0.023 AUC over CausalLR. Table~\ref{tab:metrics} gives threshold-based and probabilistic metrics. The log loss of the neural models is high partly because they are trained with class weights or resampling, which distorts probabilities but not AUC.
+
+\input{tables/fresh}
+\input{tables/tests}
+
+\subsection{The effect of delay}
+Figure~\ref{fig:delay} and Table~\ref{tab:delay} show AUC under each regime. Delay is costly on three networks. \fresh{} loses \aucdropFreshOtcOne{} AUC on Bitcoin-OTC and \aucdropFreshWikiOne{} on Wiki-RfA after one day, and about 0.2 on Bitcoin-Alpha, Bitcoin-OTC and Wiki-RfA after 90 days. Bitcoin-Alpha has timestamps with a resolution of one day, so delays of zero and one day are nearly the same there. Reddit is much less sensitive: 90 days cost \aucdropFreshRedditNinety{}.
+
+The ranking of models changes with delay. At delay 0 on Wiki-RfA the refitted degree and triad model is far behind OptRep; at a delay of seven days it is almost level. TGN loses 0.09 AUC in one day on Bitcoin-OTC, so memory modules are affected as well. A ranking obtained at delay 0 should not be assumed to hold for stale histories.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{figures/delay}
+\caption{Test AUC against observation delay. The frozen regime, in which the history ends with the training period, is shown separately.}\label{fig:delay}
+\Description{Four panels, one per dataset. AUC falls with delay. LagBoost is above FreshBoost at all delays except the frozen regime on Bitcoin-Alpha.}
+\end{figure}
+\input{tables/delay}
+
+\subsection{Why a short delay hurts}\label{sec:why}
+Figure~\ref{fig:bursts} shows, on the training part, how often a rating is negative given the sign of the previous rating by the same source or of the same target. On Bitcoin-OTC negative ratings come in bursts. If a source rated negatively less than a day ago, its next rating is negative with probability 0.67; after one to seven days the probability is 0.27. For targets it falls from 0.85 to 0.70. A delay of one day hides exactly the ratings that identify a burst.
+
+On Wiki-RfA the mechanism is different. The probability given the source's previous sign does not depend on the elapsed time. The evidence on the target disappears instead: with a delay of zero \coldDstWikiZero\% of the test votes concern a candidate without any visible vote, with one day \coldDstWikiOne\%, and with seven days \coldDstWikiSeven\%. An election is short, and most of its votes are cast before a delayed predictor has seen the first one. On Reddit the dependence on the previous sign is weak and decays slowly, which agrees with the small loss there.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{figures/bursts}
+\caption{Share of negative ratings given the sign and age of the previous rating given by the source (top) or received by the target (bottom), training part. Points with fewer than 30 events are omitted. Dotted: overall share of negative ratings.}\label{fig:bursts}
+\Description{On Bitcoin-OTC the share of negative ratings after a negative one drops sharply after one day.}
+\end{figure}
+
+\subsection{How much of the loss is recovered}
+Table~\ref{tab:decomp} splits the loss of \fresh{} into the part recovered by \lag{} and the rest. On Bitcoin-OTC, \lag{} recovers \auclagGainOtcNinety{} of the \aucdropFreshOtcNinety{} AUC lost at 90 days. On Bitcoin-Alpha and Wiki-RfA it recovers \auclagGainAlphaNinety{} and \auclagGainWikiNinety{}. At delays from 1 to 90 days the difference between \lag{} and \fresh{} is significant on these three networks (Table~\ref{tab:tests}). On Reddit it is at most 0.002 in this range. At delay 0 the two models differ by at most 0.001 on three networks, and \lag{} is slightly better on Bitcoin-Alpha.
+
+The recovered part is a lower bound on the mismatch in Eq.~\eqref{eq:decomp}, as far as the difference between two finite-sample models can bound a population quantity. An estimate from the other side is \lag-matched, which trains one ensemble for each delay on histories of exactly that delay. \lag{} is as good as these specialists or better in most cells of Table~\ref{tab:delay}, although it is one model instead of six. The largest part of the loss is therefore out of reach for this family of models, whichever way it is trained. This agrees with the view that it is mostly missing information.
+
+\input{tables/decomp}
+
+\paragraph{The frozen regime.}
+When the history is never updated, \lag{} improves on \fresh{} on Bitcoin-OTC, Wiki-RfA and Reddit, and is worse on Bitcoin-Alpha (\aucLagBoostAlphaFrozen{} against \aucFreshBoostAlphaFrozen{}). On both Bitcoin networks other models are better: TGN reaches \aucTGNAlphaFrozen{} and \aucTGNOtcFrozen{}, and the static degree and triad model reaches \aucleskovecrefitOtcFrozen{} on Bitcoin-OTC, against \aucLagBoostOtcFrozen{} for \lag{}. TGN is also better than \lag{} on Bitcoin-Alpha at 90 days (\aucTGNAlphaNinety{} against \aucLagBoostAlphaNinety{}). In the frozen regime \coldBothAlphaFrozen\% of the Bitcoin-Alpha test events have no visible history for either endpoint, so there is little to predict from. The ablation below points to the counters as one cause: removing them improves \lag{} in the frozen regime on both Bitcoin networks.
+
+\subsection{Delays absent from training}
+Table~\ref{tab:unseen} evaluates delays of 3, 14, 60 and 180 days, which are not in the training mixture. \lag{} keeps its advantage over \fresh{} at all of them, including 180 days, which lies outside the range of the finite training delays. The learner has not merely memorised five delays.
+
+\input{tables/unseen}
+
+\subsection{Delay-randomised training for DyGFormer}\label{sec:resdyg}
+\input{sections/dyg}
+
+\subsection{Ablation}
+Table~\ref{tab:ablation} removes one feature block at a time. Counters matter most at delay 0. No other block changes the mean AUC by more than about 0.005 on any network, so the blocks are partly redundant. The explicit gap features, which we included to satisfy the condition of Proposition~\ref{prop:mix}, contribute almost nothing. The decayed counters at three time scales already carry information on staleness: the ratio between the one-day count and the undecayed count of a node falls as its history gets older.
+
+Equal mixing probabilities (\lag-uniform) give nearly the same results as our choice. They lose 0.001 to 0.004 AUC at delay 0 on three networks and are about equal elsewhere. The method is not sensitive to this parameter. For logistic regression, delay-randomised training (LagLogit) lowers AUC at delay 0 and helps at long delays on Bitcoin-OTC and Wiki-RfA. A linear model cannot make the weight of a count depend on its age, so it has to compromise between delays. This is the situation in which Proposition~\ref{prop:mix} does not apply.
+
+\input{tables/ablation}
+\input{tables/metrics_fresh}

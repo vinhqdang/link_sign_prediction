@@ -40,7 +40,7 @@ The data, split, subsets, threshold and output files are those of ``lsp.run_stre
   validation AUC.
 
 * ``--eval-delays D ...`` (days or ``frozen``, state stream): after normal training and
-  selection, val and test are re-scored with the same weights under label delay d. An event
+  selection, val and test are re-scored with the same weights under observation delay d. An event
   at time s is visible to a query at t only if s + d < t (and s < t). The history cut is
   min(t, t - d) per query; the model's time encodings still use t. ``frozen`` is the training
   history [0, c1). TGN rebuilds memory from empty, absorbing visible events chunk by chunk
@@ -206,7 +206,7 @@ def batch_logits(name: str, bb: nn.Module, head: nn.Module, g: dict, a: int, b: 
 
 
 class Regime(NamedTuple):
-    """A label-delay regime. ``delay``: history is events with time < t - seconds (strict,
+    """A observation-delay regime. ``delay``: history is events with time < t - seconds (strict,
     which also implies time < t). ``frozen``: history is the training rows [0, c1)."""
     name: str
     kind: str
@@ -466,7 +466,7 @@ def run_model(name: str, dataset: str, g: dict, ctx, split: dict, seed: int, arg
     eval_regimes = list(getattr(args, "eval_regimes", None) or [])
     train_regimes = list(getattr(args, "train_regimes", None) or [])
     if (eval_regimes or train_regimes) and state != "stream":
-        raise ValueError("label-delay regimes need --state stream")
+        raise ValueError("observation-delay regimes need --state stream")
     if train_regimes and name != "DyGFormer":
         raise ValueError("--train-delays is implemented for DyGFormer only")
     if train_regimes and not eval_regimes:
@@ -613,7 +613,7 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="stream: val/test events enter the history and TGN memory after scoring; "
                    "frozen: history built on training events only, val/test queried without updates")
     p.add_argument("--eval-delays", nargs="+", default=None, metavar="D",
-                   help="label-delay regimes after stream training, days or 'frozen' (e.g. 0 1 7 "
+                   help="observation-delay regimes after stream training, days or 'frozen' (e.g. 0 1 7 "
                    "30 90 frozen); rows are named delay<D> / delayfrozen; state stream only")
     p.add_argument("--train-delays", nargs="+", default=None, metavar="D",
                    help="DyGFormer only: each training row draws one of these regimes per epoch "

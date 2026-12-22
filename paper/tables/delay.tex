@@ -13,43 +13,43 @@ Model & \multicolumn{6}{c}{Label delay (days)} & \\
 OptRep & 0.684$^{1}$ & 0.679$^{1}$ & 0.664$^{1}$ & 0.637$^{1}$ & 0.598$^{1}$ & 0.440$^{1}$ & 0.617 \\
 CausalLR & 0.864$^{1}$ & 0.857$^{1}$ & 0.828$^{1}$ & 0.765$^{1}$ & 0.717$^{1}$ & 0.497$^{1}$ & 0.755 \\
 leskovec-refit & 0.799$^{1}$ & 0.797$^{1}$ & 0.789$^{1}$ & 0.747$^{1}$ & 0.688$^{1}$ & 0.471$^{1}$ & 0.715 \\
-TGN & -- & -- & -- & -- & -- & -- & -- \\
+TGN & 0.818$^{1}$ & 0.813$^{1}$ & 0.778$^{1}$ & 0.738$^{1}$ & \textbf{0.736}$^{1}$ & \textbf{0.591}$^{1}$ & 0.746 \\
 DyGFormer & -- & -- & -- & -- & -- & -- & -- \\
 DyGFormer-delay & -- & -- & -- & -- & -- & -- & -- \\
-FreshBoost & 0.874{\scriptsize\,$\pm$\,0.001}$^{5}$ & 0.868{\scriptsize\,$\pm$\,0.001}$^{5}$ & 0.830{\scriptsize\,$\pm$\,0.001}$^{5}$ & 0.751{\scriptsize\,$\pm$\,0.002}$^{5}$ & 0.675{\scriptsize\,$\pm$\,0.003}$^{5}$ & \textbf{0.569}{\scriptsize\,$\pm$\,0.003}$^{5}$ & 0.761 \\
-LagBoost & 0.879{\scriptsize\,$\pm$\,0.001}$^{5}$ & 0.873{\scriptsize\,$\pm$\,0.001}$^{5}$ & 0.842{\scriptsize\,$\pm$\,0.001}$^{5}$ & 0.784{\scriptsize\,$\pm$\,0.004}$^{5}$ & 0.714{\scriptsize\,$\pm$\,0.005}$^{5}$ & 0.556{\scriptsize\,$\pm$\,0.007}$^{5}$ & 0.775 \\
-LagBoost-matched & 0.875{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.869{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.836{\scriptsize\,$\pm$\,0.001}$^{2}$ & \textbf{0.798}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.702{\scriptsize\,$\pm$\,0.003}$^{2}$ & 0.551{\scriptsize\,$\pm$\,0.008}$^{2}$ & 0.772 \\
-LagBoost-uniform & \textbf{0.880}{\scriptsize\,$\pm$\,0.001}$^{5}$ & \textbf{0.874}{\scriptsize\,$\pm$\,0.002}$^{5}$ & \textbf{0.844}{\scriptsize\,$\pm$\,0.001}$^{5}$ & 0.789{\scriptsize\,$\pm$\,0.001}$^{5}$ & 0.713{\scriptsize\,$\pm$\,0.005}$^{5}$ & 0.561{\scriptsize\,$\pm$\,0.008}$^{5}$ & \textbf{0.777} \\
-FreshLogit & 0.870{\scriptsize\,$\pm$\,0.000}$^{4}$ & 0.864{\scriptsize\,$\pm$\,0.000}$^{4}$ & 0.835{\scriptsize\,$\pm$\,0.000}$^{4}$ & 0.781{\scriptsize\,$\pm$\,0.000}$^{4}$ & \textbf{0.718}{\scriptsize\,$\pm$\,0.000}$^{4}$ & \textbf{0.569}{\scriptsize\,$\pm$\,0.000}$^{4}$ & 0.773 \\
-LagLogit & 0.858{\scriptsize\,$\pm$\,0.007}$^{5}$ & 0.854{\scriptsize\,$\pm$\,0.004}$^{5}$ & 0.827{\scriptsize\,$\pm$\,0.003}$^{5}$ & 0.778{\scriptsize\,$\pm$\,0.008}$^{5}$ & 0.717{\scriptsize\,$\pm$\,0.013}$^{5}$ & \textbf{0.569}{\scriptsize\,$\pm$\,0.005}$^{5}$ & 0.767 \\
+FreshBoost & 0.874{\scriptsize\,$\pm$\,0.001} & 0.868{\scriptsize\,$\pm$\,0.001} & 0.829{\scriptsize\,$\pm$\,0.001} & 0.751{\scriptsize\,$\pm$\,0.002} & 0.675{\scriptsize\,$\pm$\,0.003} & 0.568{\scriptsize\,$\pm$\,0.003} & 0.761 \\
+LagBoost & \textbf{0.879}{\scriptsize\,$\pm$\,0.001} & \textbf{0.873}{\scriptsize\,$\pm$\,0.001} & 0.842{\scriptsize\,$\pm$\,0.001} & 0.784{\scriptsize\,$\pm$\,0.003} & 0.713{\scriptsize\,$\pm$\,0.005} & 0.554{\scriptsize\,$\pm$\,0.009} & 0.774 \\
+LagBoost-matched & 0.874{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.869{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.836{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.798}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.702{\scriptsize\,$\pm$\,0.002}$^{3}$ & 0.552{\scriptsize\,$\pm$\,0.006}$^{3}$ & 0.772 \\
+LagBoost-uniform & \textbf{0.879}{\scriptsize\,$\pm$\,0.001} & 0.872{\scriptsize\,$\pm$\,0.002} & \textbf{0.844}{\scriptsize\,$\pm$\,0.002} & 0.790{\scriptsize\,$\pm$\,0.002} & 0.714{\scriptsize\,$\pm$\,0.004} & 0.559{\scriptsize\,$\pm$\,0.015} & \textbf{0.776} \\
+FreshLogit & 0.870{\scriptsize\,$\pm$\,0.000} & 0.864{\scriptsize\,$\pm$\,0.000} & 0.835{\scriptsize\,$\pm$\,0.000} & 0.781{\scriptsize\,$\pm$\,0.000} & 0.718{\scriptsize\,$\pm$\,0.000} & 0.569{\scriptsize\,$\pm$\,0.000} & 0.773 \\
+LagLogit & 0.859{\scriptsize\,$\pm$\,0.006} & 0.854{\scriptsize\,$\pm$\,0.005} & 0.826{\scriptsize\,$\pm$\,0.005} & 0.775{\scriptsize\,$\pm$\,0.007} & 0.712{\scriptsize\,$\pm$\,0.010} & 0.567{\scriptsize\,$\pm$\,0.009} & 0.766 \\
 \midrule
 \multicolumn{8}{l}{\emph{OTC}} \\
-OptRep & -- & -- & -- & -- & -- & -- & -- \\
-CausalLR & -- & -- & -- & -- & -- & -- & -- \\
-leskovec-refit & -- & -- & -- & -- & -- & -- & -- \\
-TGN & -- & -- & -- & -- & -- & -- & -- \\
+OptRep & 0.840$^{1}$ & 0.800$^{1}$ & 0.785$^{1}$ & 0.754$^{1}$ & 0.719$^{1}$ & 0.481$^{1}$ & 0.730 \\
+CausalLR & 0.919$^{1}$ & 0.852$^{1}$ & 0.825$^{1}$ & 0.804$^{1}$ & 0.761$^{1}$ & 0.545$^{1}$ & 0.784 \\
+leskovec-refit & 0.824$^{1}$ & 0.822$^{1}$ & 0.816$^{1}$ & 0.804$^{1}$ & 0.769$^{1}$ & 0.644$^{1}$ & 0.780 \\
+TGN & 0.909$^{1}$ & 0.823$^{1}$ & 0.797$^{1}$ & 0.780$^{1}$ & 0.731$^{1}$ & 0.630$^{1}$ & 0.778 \\
 DyGFormer & -- & -- & -- & -- & -- & -- & -- \\
 DyGFormer-delay & -- & -- & -- & -- & -- & -- & -- \\
-FreshBoost & -- & -- & -- & -- & -- & -- & -- \\
-LagBoost & -- & -- & -- & -- & -- & -- & -- \\
-LagBoost-matched & -- & -- & -- & -- & -- & -- & -- \\
-LagBoost-uniform & -- & -- & -- & -- & -- & -- & -- \\
-FreshLogit & -- & -- & -- & -- & -- & -- & -- \\
-LagLogit & -- & -- & -- & -- & -- & -- & -- \\
+FreshBoost & \textbf{0.941}{\scriptsize\,$\pm$\,0.000} & 0.868{\scriptsize\,$\pm$\,0.000} & 0.834{\scriptsize\,$\pm$\,0.001} & 0.796{\scriptsize\,$\pm$\,0.001} & 0.712{\scriptsize\,$\pm$\,0.002} & 0.527{\scriptsize\,$\pm$\,0.001} & 0.780 \\
+LagBoost & \textbf{0.941}{\scriptsize\,$\pm$\,0.000} & \textbf{0.883}{\scriptsize\,$\pm$\,0.001} & \textbf{0.865}{\scriptsize\,$\pm$\,0.001} & \textbf{0.850}{\scriptsize\,$\pm$\,0.002} & \textbf{0.810}{\scriptsize\,$\pm$\,0.003} & 0.582{\scriptsize\,$\pm$\,0.004} & \textbf{0.822} \\
+LagBoost-matched & \textbf{0.941}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.879{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.864{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.846{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.793{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.587{\scriptsize\,$\pm$\,0.002}$^{3}$ & 0.818 \\
+LagBoost-uniform & 0.937{\scriptsize\,$\pm$\,0.000} & \textbf{0.883}{\scriptsize\,$\pm$\,0.001} & \textbf{0.865}{\scriptsize\,$\pm$\,0.001} & 0.849{\scriptsize\,$\pm$\,0.001} & 0.809{\scriptsize\,$\pm$\,0.002} & 0.583{\scriptsize\,$\pm$\,0.004} & 0.821 \\
+FreshLogit & 0.933{\scriptsize\,$\pm$\,0.000} & 0.855{\scriptsize\,$\pm$\,0.000} & 0.823{\scriptsize\,$\pm$\,0.000} & 0.796{\scriptsize\,$\pm$\,0.000} & 0.737{\scriptsize\,$\pm$\,0.000} & 0.599{\scriptsize\,$\pm$\,0.000} & 0.791 \\
+LagLogit & 0.929{\scriptsize\,$\pm$\,0.003} & 0.865{\scriptsize\,$\pm$\,0.003} & 0.841{\scriptsize\,$\pm$\,0.004} & 0.821{\scriptsize\,$\pm$\,0.004} & 0.766{\scriptsize\,$\pm$\,0.007} & \textbf{0.652}{\scriptsize\,$\pm$\,0.008} & 0.812 \\
 \midrule
 \multicolumn{8}{l}{\emph{Wiki}} \\
 OptRep & 0.879$^{1}$ & 0.738$^{1}$ & 0.694$^{1}$ & 0.689$^{1}$ & 0.673$^{1}$ & 0.535$^{1}$ & 0.701 \\
-CausalLR & \textbf{0.902}$^{1}$ & \textbf{0.790}$^{1}$ & \textbf{0.719}$^{1}$ & \textbf{0.711}$^{1}$ & \textbf{0.692}$^{1}$ & 0.544$^{1}$ & \textbf{0.726} \\
-leskovec-refit & 0.682$^{1}$ & 0.682$^{1}$ & 0.677$^{1}$ & 0.672$^{1}$ & 0.657$^{1}$ & \textbf{0.549}$^{1}$ & 0.653 \\
+CausalLR & 0.902$^{1}$ & 0.790$^{1}$ & 0.719$^{1}$ & 0.711$^{1}$ & 0.692$^{1}$ & 0.544$^{1}$ & 0.726 \\
+leskovec-refit & 0.682$^{1}$ & 0.682$^{1}$ & 0.677$^{1}$ & 0.672$^{1}$ & 0.657$^{1}$ & 0.549$^{1}$ & 0.653 \\
 TGN & -- & -- & -- & -- & -- & -- & -- \\
 DyGFormer & -- & -- & -- & -- & -- & -- & -- \\
 DyGFormer-delay & -- & -- & -- & -- & -- & -- & -- \\
-FreshBoost & -- & -- & -- & -- & -- & -- & -- \\
-LagBoost & -- & -- & -- & -- & -- & -- & -- \\
-LagBoost-matched & -- & -- & -- & -- & -- & -- & -- \\
-LagBoost-uniform & -- & -- & -- & -- & -- & -- & -- \\
-FreshLogit & -- & -- & -- & -- & -- & -- & -- \\
-LagLogit & -- & -- & -- & -- & -- & -- & -- \\
+FreshBoost & \textbf{0.911}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.804{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.706{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.702{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.694{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.539{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.726 \\
+LagBoost & \textbf{0.911}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.813{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.735{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.731}{\scriptsize\,$\pm$\,0.001}$^{2}$ & \textbf{0.725}{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.581{\scriptsize\,$\pm$\,0.001}$^{2}$ & \textbf{0.749} \\
+LagBoost-matched & \textbf{0.911}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.814}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.737}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.725{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.711{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.570{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.745 \\
+LagBoost-uniform & 0.909{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.813{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.736{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.730{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.721{\scriptsize\,$\pm$\,0.001}$^{2}$ & \textbf{0.582}{\scriptsize\,$\pm$\,0.002}$^{2}$ & 0.748 \\
+FreshLogit & 0.905{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.788{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.709{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.701{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.683{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.522{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.718 \\
+LagLogit & 0.902{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.802{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.737}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.731}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.718{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.562{\scriptsize\,$\pm$\,0.003}$^{2}$ & 0.742 \\
 \midrule
 \multicolumn{8}{l}{\emph{Reddit}} \\
 OptRep & 0.685$^{1}$ & 0.681$^{1}$ & 0.676$^{1}$ & 0.661$^{1}$ & 0.641$^{1}$ & 0.610$^{1}$ & 0.659 \\
@@ -58,12 +58,12 @@ leskovec-refit & 0.764$^{1}$ & 0.765$^{1}$ & 0.763$^{1}$ & 0.761$^{1}$ & 0.759$^
 TGN & -- & -- & -- & -- & -- & -- & -- \\
 DyGFormer & -- & -- & -- & -- & -- & -- & -- \\
 DyGFormer-delay & -- & -- & -- & -- & -- & -- & -- \\
-FreshBoost & -- & -- & -- & -- & -- & -- & -- \\
-LagBoost & \textbf{0.794}$^{1}$ & \textbf{0.789}$^{1}$ & \textbf{0.787}$^{1}$ & \textbf{0.781}$^{1}$ & \textbf{0.776}$^{1}$ & \textbf{0.749}$^{1}$ & \textbf{0.779} \\
-LagBoost-matched & -- & -- & -- & -- & -- & -- & -- \\
-LagBoost-uniform & -- & -- & -- & -- & -- & -- & -- \\
-FreshLogit & -- & -- & -- & -- & -- & -- & -- \\
-LagLogit & -- & -- & -- & -- & -- & -- & -- \\
+FreshBoost & \textbf{0.795}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.788{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.786{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.780{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.775{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.745{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.778 \\
+LagBoost & \textbf{0.795}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.789}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.787}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.781}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.777{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.749{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.779 \\
+LagBoost-matched & \textbf{0.795}$^{1}$ & 0.788$^{1}$ & \textbf{0.787}$^{1}$ & \textbf{0.781}$^{1}$ & \textbf{0.778}$^{1}$ & 0.749$^{1}$ & \textbf{0.780} \\
+LagBoost-uniform & 0.793{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.789}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.787}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.781}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.777{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.750}{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.779 \\
+FreshLogit & 0.785$^{1}$ & 0.780$^{1}$ & 0.777$^{1}$ & 0.771$^{1}$ & 0.765$^{1}$ & 0.741$^{1}$ & 0.770 \\
+LagLogit & 0.784$^{1}$ & 0.781$^{1}$ & 0.779$^{1}$ & 0.773$^{1}$ & 0.767$^{1}$ & 0.742$^{1}$ & 0.771 \\
 \bottomrule
 \end{tabular}
 \end{table}

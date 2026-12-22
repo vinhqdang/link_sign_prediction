@@ -76,7 +76,7 @@ MODEL_LABEL = {
     "SEMBA": "SEMBA", "PolarDSN": "PolarDSN", "IDP-DSN": "IDP-DSN",
     "SignDyG-reimpl": "SignDyG (reimpl.)", "SignDyG-published": "SignDyG (published)",
     "TGN": "TGN", "DyGFormer": "DyGFormer", "DyGFormer-delay": "DyGFormer-delay",
-    "leskovec-static": "leskovec-static", "leskovec-refit": "leskovec-refit",
+    "leskovec-static": "Degree+triad LR, static", "leskovec-refit": "Degree+triad LR, refitted",
     "OptRep": "OptRep", "STEM-const": "CausalLR-6", "STEM-full": "CausalLR",
     "STEM-N": "CausalNN", "FreshBoost": "FreshBoost", "LagBoost": "LagBoost",
     "LagBoost-matched": "LagBoost-matched", "LagBoost-uniform": "LagBoost-uniform",
@@ -669,16 +669,16 @@ def fresh_tex(lookup: dict) -> str:
                                    under=(m, d) in marks[d][1]))
             lines.append(" & ".join([MODEL_LABEL[m]] + cells) + r" \\")
     return _table(
-        "Delay-0 test AUC (streaming protocol). Mean over seeds, small $\\pm$ is the standard "
+        "Test AUC with fresh history (delay 0). Mean over seeds, small $\\pm$ is the standard "
         "deviation; superscript gives the number of seeds when it is not 10. Bold: best in each "
-        "column; underlined: second best. Published SignDyG values are reported constants.",
+        "column; underlined: second best. Published SignDyG values are quoted from the original paper.",
         "tab:fresh", "lrrrr", lines)
 
 
 def delay_tex(lookup: dict) -> str:
     cols = ["delay0", "delay1", "delay7", "delay30", "delay90", "delayfrozen"]
     heads = ["0", "1", "7", "30", "90", "frozen", "Mean"]
-    lines = [r"Model & \multicolumn{6}{c}{Label delay (days)} & \\",
+    lines = [r"Model & \multicolumn{6}{c}{Observation delay (days)} & \\",
              r"\cmidrule(lr){2-7}", " & " + " & ".join(heads) + r" \\"]
     for bi, ds in enumerate(DATASETS):
         lines.append(r"\midrule")
@@ -704,7 +704,7 @@ def delay_tex(lookup: dict) -> str:
             cells.append(mtxt)
             lines.append(" & ".join([MODEL_LABEL[m]] + cells) + r" \\")
     return _table(
-        "Test AUC under label delay (lag runs only). Mean over seeds, small $\\pm$ is the standard "
+        "Test AUC under observation delay. Mean over seeds, small $\\pm$ is the standard "
         "deviation; superscript gives seeds when not 10. Mean is over the six regimes and shown "
         "only for complete rows. Bold: best in each column within a dataset block.",
         "tab:delay", "lrrrrrrr", lines)
@@ -791,7 +791,7 @@ def unseen_tex(lookup: dict, auc_map: dict) -> str:
         lines.append(" & ".join(["Difference (LagBoost minus FreshBoost)"]
                                 + [_signed(d) for d in diffs]) + r" \\")
     return _table(
-        "Unseen label delays (never used in training): test AUC of FreshBoost and LagBoost. "
+        "Unseen observation delays (never used in training): test AUC of FreshBoost and LagBoost. "
         "Difference on the seeds present for both. Superscript: seeds when not 10.",
         "tab:unseen", "lrrrr", lines)
 
@@ -824,7 +824,7 @@ def tests_tex(tests: pd.DataFrame) -> str:
         sub = tests[(tests["family"] == "A") & (tests["model_b"] == m)].set_index("dataset")
         row_ci = [(_ci_cell(sub.loc[d]) if d in sub.index else "--") for d in cols]
         row_p = [(_p_cell(sub.loc[d]) if d in sub.index else "--") for d in cols]
-        lines.append(" & ".join([f"LagBoost vs. {MODEL_LABEL[m]}: $\\Delta$AUC [95\\% CI]"]
+        lines.append(" & ".join([f"LagBoost vs. {MODEL_LABEL[m]}"]
                                 + row_ci) + r" \\")
         lines.append(" & ".join(["\\quad DeLong $p$ (Holm)"] + row_p) + r" \\")
     lines.append(r"\midrule")
@@ -834,14 +834,14 @@ def tests_tex(tests: pd.DataFrame) -> str:
         lab = f"delay {REGIME_LABEL[st]}" if st != "delayfrozen" else "frozen"
         row_ci = [(_ci_cell(sub.loc[d]) if d in sub.index else "--") for d in cols]
         row_p = [(_p_cell(sub.loc[d]) if d in sub.index else "--") for d in cols]
-        lines.append(" & ".join([f"{lab}: $\\Delta$AUC [95\\% CI]"] + row_ci) + r" \\")
+        lines.append(" & ".join([f"{lab}"] + row_ci) + r" \\")
         lines.append(" & ".join(["\\quad DeLong $p$ (Holm)"] + row_p) + r" \\")
     return _table(
         "Paired AUC comparisons on seed-averaged probabilities, full test set. $\\Delta$AUC is "
         "the first model minus the second; the 95\\% CI is a cluster bootstrap over source nodes "
         "(1000 draws, seed 0). p: two-sided DeLong, Holm-adjusted within the family in "
-        "parentheses. Family A has all delay-0 models in tests.csv; the table shows the strongest.",
-        "tab:tests", "lrrrr", lines)
+        "parentheses. Family A covers every model at delay 0; the strongest five are shown.",
+        "tab:tests", "lrrrr", lines).replace(r"\small", r"\footnotesize\setlength{\tabcolsep}{3pt}")
 
 
 def _macro_token(s: str) -> str:

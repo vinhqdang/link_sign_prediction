@@ -1,0 +1,56 @@
+"""Derived numbers and the loss-decomposition table of the paper.
+
+Reads results/lag/{decomp,coldstart,bursts}.csv (written by lsp.paper and paper_figures.py) and
+writes paper/numbers_extra.tex and paper/tables/decomp.tex.
+"""
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+R = ROOT / "results" / "lag"
+DS = {"bitcoin-alpha": "Alpha", "bitcoin-otc": "Otc", "wiki-rfa": "Wiki", "reddit-body": "Reddit"}
+LONG = {"bitcoin-alpha": "Bitcoin-Alpha", "bitcoin-otc": "Bitcoin-OTC", "wiki-rfa": "Wiki-RfA",
+        "reddit-body": "Reddit"}
+RG = {"delay0": "Zero", "delay1": "One", "delay7": "Seven", "delay30": "Thirty",
+      "delay90": "Ninety", "delayfrozen": "Frozen"}
+
+
+def main():
+    d, c = pd.read_csv(R / "decomp.csv"), pd.read_csv(R / "coldstart.csv")
+    out = []
+    for r in d.itertuples():
+        k = DS[r.dataset] + RG[r.regime]
+        out += [f"\\newcommand{{\\auclagGain{k}}}{{{r.auc_recovered:.3f}}}",
+                f"\\newcommand{{\\aucdropFresh{k}}}{{{r.auc_fresh_drop:.3f}}}"]
+    for r in c.itertuples():
+        k = DS[r.dataset] + RG[r.regime]
+        out += [f"\\newcommand{{\\coldDst{k}}}{{{100 * r.share_no_visible_dst:.0f}}}",
+                f"\\newcommand{{\\coldSrc{k}}}{{{100 * r.share_no_visible_src:.0f}}}",
+                f"\\newcommand{{\\coldBoth{k}}}{{{100 * r.share_neither:.0f}}}"]
+    (ROOT / "paper" / "numbers_extra.tex").write_text("\n".join(out) + "\n")
+
+    L = [r"\begin{table}[t]\centering\small",
+         r"\caption{Loss caused by delay for a model trained on fresh histories, and the part that "
+         r"delay-randomised training recovers. Drop: \fresh{} at delay 0 minus \fresh{} at the "
+         r"given delay. Recovered: \lag{} minus \fresh{} at the given delay. For the log loss the "
+         r"signs are reversed, so that positive always means a loss or a recovery.}\label{tab:decomp}",
+         r"\begin{tabular}{llrrrrr}\toprule",
+         r" & & \multicolumn{5}{c}{Observation delay (days)}\\\cmidrule(l){3-7}",
+         r"Dataset & Quantity & 1 & 7 & 30 & 90 & frozen\\\midrule"]
+    regs = ["delay1", "delay7", "delay30", "delay90", "delayfrozen"]
+    for ds in DS:
+        e = d[d.dataset == ds].set_index("regime")
+        for name, col in (("AUC drop", "auc_fresh_drop"), ("AUC recovered", "auc_recovered"),
+                          ("Log-loss increase", "logloss_fresh_drop"),
+                          ("Log-loss recovered", "logloss_recovered")):
+            first = LONG[ds] if name == "AUC drop" else ""
+            cells = [f"${e.loc[g, col]:.3f}$" if g in e.index else "--" for g in regs]
+            L.append(f"{first} & {name} & " + " & ".join(cells) + r"\\")
+        L.append(r"\midrule" if ds != "reddit-body" else r"\bottomrule")
+    L += [r"\end{tabular}", r"\end{table}"]
+    (ROOT / "paper" / "tables" / "decomp.tex").write_text("\n".join(L) + "\n")
+
+
+if __name__ == "__main__":
+    main()

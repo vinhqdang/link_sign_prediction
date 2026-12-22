@@ -1,0 +1,27 @@
+\begin{table}[t]\centering\small
+\caption{Loss caused by delay for a model trained on fresh histories, and the part that delay-randomised training recovers. Drop: \fresh{} at delay 0 minus \fresh{} at the given delay. Recovered: \lag{} minus \fresh{} at the given delay. For the log loss the signs are reversed, so that positive always means a loss or a recovery.}\label{tab:decomp}
+\begin{tabular}{llrrrrr}\toprule
+ & & \multicolumn{5}{c}{Observation delay (days)}\\\cmidrule(l){3-7}
+Dataset & Quantity & 1 & 7 & 30 & 90 & frozen\\\midrule
+Bitcoin-Alpha & AUC drop & $0.006$ & $0.045$ & $0.123$ & $0.198$ & $0.306$\\
+ & AUC recovered & $0.005$ & $0.013$ & $0.033$ & $0.037$ & $-0.014$\\
+ & Log-loss drop & $0.006$ & $0.041$ & $0.086$ & $0.129$ & $0.224$\\
+ & Log-loss recovered & $0.003$ & $0.008$ & $0.015$ & $0.021$ & $0.036$\\
+\midrule
+Bitcoin-OTC & AUC drop & $0.073$ & $0.107$ & $0.145$ & $0.229$ & $0.414$\\
+ & AUC recovered & $0.016$ & $0.031$ & $0.054$ & $0.098$ & $0.055$\\
+ & Log-loss drop & $0.081$ & $0.108$ & $0.130$ & $0.186$ & $0.330$\\
+ & Log-loss recovered & $0.014$ & $0.024$ & $0.034$ & $0.058$ & $0.080$\\
+\midrule
+Wiki-RfA & AUC drop & $0.107$ & $0.205$ & $0.208$ & $0.217$ & $0.372$\\
+ & AUC recovered & $0.009$ & $0.029$ & $0.029$ & $0.031$ & $0.042$\\
+ & Log-loss drop & $0.133$ & $0.198$ & $0.199$ & $0.202$ & $0.239$\\
+ & Log-loss recovered & $0.019$ & $0.033$ & $0.032$ & $0.032$ & $0.014$\\
+\midrule
+Reddit & AUC drop & $0.007$ & $0.008$ & $0.014$ & $0.020$ & $0.049$\\
+ & AUC recovered & $0.001$ & $0.001$ & $0.001$ & $0.002$ & $0.004$\\
+ & Log-loss drop & $0.002$ & $0.003$ & $0.004$ & $0.006$ & $0.012$\\
+ & Log-loss recovered & $0.000$ & $0.000$ & $0.000$ & $0.001$ & $0.001$\\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,4 +1,4 @@
-"""Sign prediction under label delay.
+"""Sign prediction under observation delay.
 
 In practice a sign label becomes known some time after the interaction happened. A query
 at row e made at time t therefore sees only the leading ``limit[e]`` events of the stream.
@@ -628,7 +628,7 @@ def _run_base(model, feats, y01, c1, c2, n, seed, eval_regimes, stem_hp, stem_so
 # ---------------------------------------------------------------------------
 
 def parse_args(argv=None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Sign prediction under label delay.")
+    p = argparse.ArgumentParser(description="Sign prediction under observation delay.")
     p.add_argument("--dataset", default="bitcoin-alpha",
                    help="temporal dataset(s), comma-separated")
     p.add_argument("--models", default="all",

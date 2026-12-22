@@ -1,0 +1,23 @@
+\section{Introduction}
+Many online platforms record signed relations: a trader rates another trader, an editor supports or opposes a candidate, one community links to another with praise or hostility. Predicting the sign of the next relation helps to rank users, to warn of conflict and to detect abuse. Because these networks grow over time, recent work has moved from static graphs to event streams, and models with memory or attention over past events now define the state of the art~\cite{sharma2023semba,kim2024polardsn,hou2026idpdsn,wu2027signdyg}.
+
+These models are evaluated under a convenient assumption: when a query arrives at time $t$, every earlier event has already been observed and processed. Deployed predictors rarely work this way. Logs are shipped in batches, moderation takes time, and embeddings are refreshed nightly or weekly. A model that looks accurate with second-by-second updates may be much weaker with a history that is one day old. The published numbers do not tell us by how much, nor what to do about it.
+
+We study this question with a single quantity, the observation delay $d$: at time $t$ the predictor sees only events with $t_i+d<t$. Three findings follow.
+
+\emph{Delay matters, and it matters early.} On Bitcoin-OTC and Wiki-RfA, one day of delay costs a well-tuned model \aucdropFreshOtcOne{} and \aucdropFreshWikiOne{} AUC. Both losses can be traced to short-lived evidence. A Bitcoin-OTC user whose previous rating was negative gives another negative rating with probability 0.67 if less than a day has passed, and 0.27 after one to seven days. In Wiki-RfA, the votes on a candidate arrive within about a week, and a delay of seven days hides all earlier votes on the candidate for \coldDstWikiSeven\% of the queries.
+
+\emph{Part of the loss is avoidable.} The excess risk of a model trained on fresh histories and used on stale ones is the sum of an information loss, which no training can recover, and a mismatch term, which training can remove (Section~\ref{sec:theory}).
+
+\emph{A simple remedy works and is nearly free.} \lag{} computes causal signed features under several delays, lets every training event draw one of them at random, and fits one ensemble. Compared with the same model trained on fresh histories, it gains \auclagGainAlphaNinety{}, \auclagGainOtcNinety{} and \auclagGainWikiNinety{} AUC at a delay of 90 days on Bitcoin-Alpha, Bitcoin-OTC and Wiki-RfA, and does not lose accuracy measurably at delay 0. On Reddit, where delay does little harm, the gain is small.
+
+The same ensemble is also a strong predictor in the usual setting. With fresh histories it exceeds TGN, DyGFormer and our implementation of SignDyG on all four networks, and it exceeds the AUC published for SignDyG on the two Bitcoin networks, where the splits agree.
+
+Our contributions are:
+\begin{enumerate}
+\item an evaluation protocol for sign prediction with observation delay, with a frozen regime as the limiting case, and results for tree, linear and neural models on four networks;
+\item a decomposition of the loss under delay into information loss and mismatch, and a proof that training over mixed delays is optimal at every delay in the population when the input reveals the delay;
+\item \lag{}, which combines causal signed features with delay-randomised training, and a version of the same recipe for DyGFormer;
+\item an analysis of why short delays hurt, including where \lag{} fails.
+\end{enumerate}
+The general idea of training over several ages of information is not new (Section~\ref{sec:related}). New are its formulation for signed event streams, where the whole recent history disappears and the features have to be recomputed, and the evidence that it resolves a large and previously unmeasured loss.
