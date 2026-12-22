@@ -186,7 +186,7 @@ Test AUC (`all`), mean ± std over seeds (seed count in brackets where it is bel
 | SEMBA-orig (leaky) | 0.693 ± 0.027 (3) | 0.781 ± 0.046 (3) | – | – |
 | SEMBA-orig-noleak | 0.621 ± 0.024 (3) | 0.734 ± 0.031 (3) | – | – |
 | IDP-DSN | 0.532 ± 0.058 (3) | 0.718 (1) | – | – |
-| PolarDSN | 0.642 ± 0.032 (3) | running | – | – |
+| PolarDSN | 0.642 ± 0.032 (3) | 0.845 ± 0.008 (3) | – | – |
 | leskovec-refit | 0.799 ± 0.000 | 0.824 ± 0.000 | 0.682 ± 0.000 | 0.764 ± 0.000 |
 | STEM-const | 0.846 ± 0.004 | 0.910 ± 0.000 | 0.898 ± 0.000 | 0.739 ± 0.002 |
 | STEM-full | 0.865 ± 0.001 | 0.919 ± 0.000 | 0.902 ± 0.000 | 0.780 ± 0.000 |
@@ -194,10 +194,11 @@ Test AUC (`all`), mean ± std over seeds (seed count in brackets where it is bel
 
 Notes on these runs:
 
-* Seed counts are reduced where a run is slow, and some cells are empty for the same reason. The Colab account allowed one GPU session at a time, shared by all jobs. DyGFormer took about 1 h per seed on Bitcoin and 2 h or more on Wiki-RfA. PolarDSN took 1–2 h per seed on Bitcoin, and IDP-DSN about 5 h on Bitcoin-OTC, so neither was run on Wiki-RfA or Reddit.
+* Seed counts are reduced where a run is slow, and some cells are empty for the same reason. The Colab account allowed one GPU session at a time, shared by all jobs. DyGFormer took about 1 h per seed on Bitcoin and 2 h or more on Wiki-RfA. PolarDSN took 1–2 h per seed on Bitcoin-Alpha and 12–23 h of training per seed on Bitcoin-OTC (T4), and IDP-DSN about 5 h on Bitcoin-OTC, so neither was run on Wiki-RfA or Reddit.
+* PolarDSN seed 1 on Bitcoin-OTC was interrupted several times when the Colab runtime was reclaimed, and resumed from end-of-epoch checkpoints (`--ckpt-dir`). Weights, optimiser and early-stopping state were restored exactly; the random streams were re-seeded at each resume, so this run is not bit-reproducible. Seeds 0 and 2 ran without interruption.
 * Some runs were stopped after their last needed seed, so they did not write a results file: DyGFormer on Bitcoin, and TGN seed 0 on Wiki-RfA. Their rows were rebuilt from the saved test predictions and the logged metrics. The val-chosen threshold was recovered as the test split that reproduces the logged macro-F1 and F1(neg). AUC does not depend on it.
 * SEMBA's leak is worth 0.07 AUC on Bitcoin-Alpha and 0.05 on Bitcoin-OTC (`SEMBA-orig` against `SEMBA-orig-noleak`).
-* IDP-DSN and PolarDSN reach a val AUC of about 0.78 on Bitcoin-Alpha but lose 0.14–0.25 on the later test period. The val period directly follows training, and both models lean on per-node state that ages over the test period. On the Bitcoin-Alpha test rows, the past negative rate of the source node alone has AUC 0.77, and the IDP-DSN scores barely use it.
+* IDP-DSN and PolarDSN reach a val AUC of about 0.78 on Bitcoin-Alpha but lose 0.14–0.25 on the later test period. On Bitcoin-OTC, PolarDSN goes from a val AUC of 0.916–0.935 to 0.838–0.853 on test. The val period directly follows training, and both models lean on per-node state that ages over the test period. On the Bitcoin-Alpha test rows, the past negative rate of the source node alone has AUC 0.77, and the IDP-DSN scores barely use it.
 * SignDyG reports Wiki-RfA on its last 20k interactions only. The Wiki-RfA numbers above use the full stream and our 70/15/15 split, so they are not comparable with the paper's table.
 
 **Several chronological cuts.** `lsp/cuts.py` reruns the CPU models at train fractions 0.50, 0.60, 0.70 and 0.80 (val and test 0.10 each), seed 0, on all four datasets; `lsp/cuts_stats.py` writes `results/cuts/cuts_stats.md`. Over the 16 cuts, the Friedman test rejects equal ranks (χ² = 195.9, p < 0.001; Nemenyi CD = 5.77). Average ranks: STEM-N 1.56, STEM-full 1.81, STEM-const 3.50, STEM 3.94, leskovec-refit 5.62, OptRep 6.12. STEM-full beats STEM-const in 15 of 16 cuts (mean +0.019 AUC). It also beats the best non-STEM model of each cut, with Holm-corrected DeLong significance, in 14 of 16 cuts; the exceptions are Bitcoin-Alpha at 0.50 and 0.80. STEM with a time-varying β beats STEM-const in only 5 of 16 cuts.

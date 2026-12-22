@@ -76,16 +76,17 @@ Detailed numbers: `results/stream/summary.md`. Audit of published protocols: `do
    - Reddit, 1 seed each: SignDyG-reimpl 0.777, TGN 0.770, DyGFormer 0.769, SEMBA 0.732. STEM-N 0.785 and STEM-full 0.780. TGN and DyGFormer are significantly below STEM-full; SignDyG-reimpl is not (p = 0.10).
    - SEMBA, authors' code. The leaky original pipeline gets 0.693 / 0.781 on Alpha / OTC. The same pipeline scored before its update gets 0.621 / 0.734, so the leak is worth +0.07 / +0.05 AUC. The clean adapter (±1 weights, no leak) gets 0.679 / 0.783 / 0.757 / 0.732 on Alpha / OTC / Wiki / Reddit. That is 0.12 to 0.17 below STEM-full on Bitcoin and Wiki, and 0.05 below it on Reddit.
    - IDP-DSN, authors' code and objective: 0.532 on Alpha (3 seeds) and 0.718 on OTC (1 seed). Its code also had a float32 walk-time bug that gave NaN on OTC, fixed by clamping.
-   - PolarDSN, authors' code: 0.642 on Alpha (3 seeds).
-   - Both reach a val AUC of about 0.78 on Alpha and lose 0.14 to 0.25 on test. The gains reported in their papers may depend on their splits; under a chronological split, per-node state ages over the test period. This is a point for the audit (C2).
+   - PolarDSN, authors' code: 0.642 on Alpha and 0.845 on OTC (3 seeds each). On OTC it is the best external baseline, but 0.074 below STEM-full and 0.064 below TGN.
+     - Per seed on OTC (best val / test / best epoch): 0.922 / 0.845 / 27, 0.935 / 0.853 / 49, 0.916 / 0.838 / 23. Seed 1 trained about twice as long and gained 0.008 to 0.015 on test, so the authors' patience of 5 may stop some seeds early. The gap to STEM-full is much larger than this effect.
+   - Both reach a val AUC of about 0.78 on Alpha and lose 0.14 to 0.25 on test. PolarDSN on OTC loses 0.08. The gains reported in their papers may depend on their splits; under a chronological split, per-node state ages over the test period. This is a point for the audit (C2).
    - Friedman over the four datasets (20 models present everywhere): STEM-full and STEM-N tie at rank 1.5, then STEM-const 4.25, then TGN, SignDyG-reimpl and DyGFormer at 5.0 to 5.75. With N = 4 blocks the Nemenyi CD is 14.8, so only the gap to the weak baselines is significant.
    - Several cuts: train fractions 0.5 / 0.6 / 0.7 / 0.8, CPU models, seed 0, 16 blocks. Friedman χ² = 195.9 with CD 5.77. STEM-N ranks 1.56 and STEM-full 1.81. STEM-full beats STEM-const in 15 of 16 cuts and the best non-STEM model in 14 of 16 (Holm DeLong). The time-varying β adds nothing (5 of 16).
    - Compute limits:
      - Seed counts are 1 to 3 for the deep and external baselines.
-     - PolarDSN and IDP-DSN were not run on Wiki-RfA or Reddit: about 1 to 5 h per seed even on Bitcoin, on one shared Colab GPU.
-     - PolarDSN on OTC (1 seed) is still running at the time of writing.
+     - PolarDSN and IDP-DSN were not run on Wiki-RfA or Reddit: about 1 to 23 h per seed even on Bitcoin, on one shared Colab GPU.
+     - PolarDSN seed 1 on OTC was resumed from end-of-epoch checkpoints after lost runtimes, with re-seeded random streams.
 
-**Consequence for the paper:** lead with the evaluation audit (C2): freshness, heuristics, refit baselines and protocol leaks. Present STEM as a compact, interpretable model with a modest, honestly measured advantage. Next steps: PolarDSN on OTC; more seeds for Reddit and the external baselines if GPU time allows.
+**Consequence for the paper:** lead with the evaluation audit (C2): freshness, heuristics, refit baselines and protocol leaks. Present STEM as a compact, interpretable model with a modest, honestly measured advantage. Next steps: more seeds for Reddit and the external baselines if GPU time allows.
 
 ## 1. Contributions
 
