@@ -45,6 +45,10 @@ The data, split, subsets, threshold and output files are those of ``lsp.run_stre
   min(t, t - d) per query; the model's time encodings still use t. ``frozen`` is the training
   history [0, c1). TGN rebuilds memory from empty, absorbing visible events chunk by chunk
   before each batch. delay0 reuses the stream arrays.
+* TGN under ``--eval-delays`` also gets ``TGN-timely`` rows for every delay regime (not frozen).
+  Its query batches are ``chunks_span`` batches spanning at most max(3600 s, 0.02 x delay), so
+  memory is fresher than in the present evaluation, which is unchanged. Absorption batches are
+  the same as before, and no event at or after t - delay is absorbed.
 * ``--train-delays D ...`` (DyGFormer only): each training row draws one regime per epoch; the
   model is named ``DyGFormer-delay`` and checkpoints are chosen on the mean val AUC over
   ``--eval-delays``.
@@ -164,6 +168,37 @@ def chunks(times: np.ndarray, lo: int, hi: int, size: int = BATCH_SIZE):
         b = min(a + size, hi)
         if b < hi:
             b = min(group_boundary(times, b), hi)
+        yield a, b
+        a = b
+
+
+def chunks_span(times: np.ndarray, lo: int, hi: int, size: int = BATCH_SIZE,
+                max_span_s: float | None = None):
+    """Like ``chunks``, but a batch also ends before the first row whose time exceeds
+    ``times[a] + max_span_s``, so every row of a batch lies within ``max_span_s`` of its first
+    row. Cuts never split a run of equal timestamps and every batch is non-empty.
+
+    ``times`` must be sorted. Each cut is found with ``searchsorted``. ``max_span_s=None`` gives
+    ``chunks``. The span end is itself a group boundary, so the group cut can only be lowered to
+    it, never past it.
+    """
+    if max_span_s is None:
+        yield from chunks(times, lo, hi, size)
+        return
+    span = float(max_span_s)
+    if not np.isfinite(span) or span < 0:
+        raise ValueError(f"max_span_s must be a finite number >= 0, got {max_span_s!r}")
+    if size < 1:
+        raise ValueError("size must be at least 1")
+    times = np.asarray(times, dtype=np.float64)
+    a = lo
+    while a < hi:
+        # first row with time > times[a] + span; always > a since span >= 0
+        span_end = int(np.searchsorted(times, times[a] + span, side="right"))
+        cut = min(a + size, hi)
+        if cut < hi and times[cut] == times[cut - 1]:  # move to the end of the timestamp group
+            cut = int(np.searchsorted(times, times[cut - 1], side="right"))
+        b = min(cut, span_end, hi)
         yield a, b
         a = b
 
@@ -383,6 +418,19 @@ def _auc(y: np.ndarray, p: np.ndarray) -> float:
     return float(roc_auc_score(y, p)) if len(np.unique(y)) > 1 else 0.5
 
 
+def _to_cpu(obj):
+    """Copy of a nested dict/list/tuple of tensors with every tensor on the CPU."""
+    if isinstance(obj, torch.Tensor):
+        return obj.detach().cpu()
+    if isinstance(obj, dict):
+        return {k: _to_cpu(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_to_cpu(v) for v in obj]
+    if isinstance(obj, tuple):
+        return tuple(_to_cpu(v) for v in obj)
+    return obj
+
+
 # ---------------------------------------------------------------------------
 # One model, one seed
 # ---------------------------------------------------------------------------
@@ -416,16 +464,25 @@ def check_reference(dataset: str, y_te: np.ndarray, masks: dict,
 
 
 @torch.no_grad()
-def _tgn_delayed_scores(name, bb, head, g, c1, c2, n, delay_s: float):
+def _tgn_delayed_scores(name, bb, head, g, c1, c2, n, delay_s: float,
+                       max_span_s: float | None = None):
     """TGN under a delay: memory absorbs the events visible to a batch's first query, then the
     batch is scored from that memory with no update. Visibility is time < t_first - delay, so
-    every event in memory is visible to every query of the batch (conservative, as in stream)."""
+    every event in memory is visible to every query of the batch (conservative, as in stream).
+
+    ``max_span_s`` (timely evaluation): query batches are ``chunks_span`` batches, so each spans
+    at most ``max_span_s`` seconds and memory is at most that much staler. Absorption batches
+    still use ``chunks``. None keeps the query batches of ``chunks`` (the present evaluation)."""
     times = g["times"]
     bb.eval()
     head.eval()
     out = np.empty(n - c1, dtype=np.float64)
     absorbed = 0
-    for a, b in chunks(times, c1, n):
+    if max_span_s is None:
+        query = chunks(times, c1, n)
+    else:
+        query = chunks_span(times, c1, n, max_span_s=max_span_s)
+    for a, b in query:
         visible = int(np.searchsorted(times, times[a] - delay_s, side="left"))
         visible = min(visible, a)  # d >= 0, so this never exceeds the batch's own rows
         if visible > absorbed:
@@ -437,19 +494,24 @@ def _tgn_delayed_scores(name, bb, head, g, c1, c2, n, delay_s: float):
     return out[:c2 - c1], out[c2 - c1:]
 
 
-def score_regime(name, bb, head, g, split, regime: Regime, train_mem, sampler=None):
+def score_regime(name, bb, head, g, split, regime: Regime, train_mem, sampler=None,
+                 max_span_s: float | None = None):
     """Validation and test probabilities under one regime, with the current (best) weights.
 
     TGN delay: memory starts empty and absorbs visible events. TGN frozen: training-end memory
-    (``train_mem``), nothing absorbed. DyGFormer: only the history cut changes.
+    (``train_mem``), nothing absorbed. DyGFormer: only the history cut changes. ``max_span_s``
+    applies to TGN delay only (see ``_tgn_delayed_scores``).
     """
     c1, c2, n = split["c1"], split["c2"], split["n"]
+    if max_span_s is not None and not (name == "TGN" and regime.kind == "delay"):
+        raise ValueError("max_span_s applies to TGN under a delay regime only")
     if sampler is None:
         sampler = install_cut_sampler(name, bb)
     _set_cut(sampler, regime, g, c1)
     if name == "TGN" and regime.kind == "delay":
         bb.memory_bank.__init_memory_bank__()
-        return _tgn_delayed_scores(name, bb, head, g, c1, c2, n, regime.seconds)
+        return _tgn_delayed_scores(name, bb, head, g, c1, c2, n, regime.seconds,
+                                   max_span_s=max_span_s)
     if name == "TGN":
         bb.memory_bank.reload_memory_bank(train_mem)
     p_va = eval_stream(name, bb, head, g, c1, c2, update_memory=False)
@@ -550,6 +612,10 @@ def run_model(name: str, dataset: str, g: dict, ctx, split: dict, seed: int, arg
     if abs(val_auc - best["auc"]) > 1e-4 and plan is None:
         LOG.warning("%s %s seed=%d: restored val AUC %.6f differs from best %.6f",
                     dataset, name, seed, val_auc, best["auc"])
+    if getattr(args, "save_ckpt", False):
+        out.mkdir(parents=True, exist_ok=True)
+        torch.save({"state": _to_cpu(best["state"]), "head": _to_cpu(best["head"]),
+                    "mem": _to_cpu(best["mem"])}, out / f"{dataset}_{label}_s{seed}.pt")
 
     hyper = {"backbone": name, "state": state, "batch_size": BATCH_SIZE, "lr": LR,
              "max_epochs": args.epochs, "patience": args.patience, "best_epoch": best["epoch"],
@@ -586,6 +652,30 @@ def run_model(name: str, dataset: str, g: dict, ctx, split: dict, seed: int, arg
         LOG.info("RESULT %s %-9s state=%s seed=%d auc=%.4f macro_f1=%.4f brier=%.4f",
                  dataset, label, regime.name, seed, rows_r[0]["auc"], rows_r[0]["macro_f1"],
                  rows_r[0]["brier"])
+
+    # TGN-timely: the same delay regimes, scored with span-limited query batches so that memory
+    # is at most max(3600 s, 2% of the delay) staler. The frozen regime is not repeated.
+    if name == "TGN" and any(r.kind == "delay" for r in eval_regimes):
+        sampler = install_cut_sampler(name, bb)  # returns the installed sampler, never wraps twice
+        for regime in eval_regimes:
+            if regime.kind != "delay":
+                continue
+            span = max(3600.0, 0.02 * regime.seconds)
+            p_va_t, p_te_t = score_regime(name, bb, head, g, split, regime, best["mem"], sampler,
+                                          max_span_s=span)
+            ctx_t = copy.copy(ctx)
+            ctx_t.state = regime.name
+            label_t = f"{name}-timely"
+            hyper_t = {**hyper, "state": regime.name, "regime": regime.name,
+                       "regime_kind": regime.kind, "delay_s": regime.seconds, "max_span_s": span}
+            rows_t = score_rows(ctx_t, p_va_t, p_te_t, masks, dataset, label_t, hyper_t, fit_s)
+            rows += rows_t
+            if args.save_preds:
+                save_predictions(out, dataset, regime.name, label_t, seed, p_te_t,
+                                 ctx.y01[ctx.te], masks)
+            LOG.info("RESULT %s %-9s state=%s seed=%d auc=%.4f macro_f1=%.4f brier=%.4f",
+                     dataset, label_t, regime.name, seed, rows_t[0]["auc"],
+                     rows_t[0]["macro_f1"], rows_t[0]["brier"])
     return rows
 
 
@@ -615,6 +705,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--eval-delays", nargs="+", default=None, metavar="D",
                    help="observation-delay regimes after stream training, days or 'frozen' (e.g. 0 1 7 "
                    "30 90 frozen); rows are named delay<D> / delayfrozen; state stream only")
+    p.add_argument("--save-ckpt", action="store_true",
+                   help="save the best state, head and TGN memory (CPU) to "
+                   "<out>/<dataset>_<model>_s<seed>.pt")
     p.add_argument("--train-delays", nargs="+", default=None, metavar="D",
                    help="DyGFormer only: each training row draws one of these regimes per epoch "
                    "(uniformly over the list; repeat a value to give it more weight); "

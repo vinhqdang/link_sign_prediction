@@ -1,5 +1,6 @@
 """Tests for lsp.dyg_sign: DyGLib sampler causality, batch order, and an end-to-end CPU run."""
 
+import json
 import shutil
 from types import SimpleNamespace
 
@@ -330,8 +331,8 @@ def test_delay0_rows_equal_stream_rows(tmp_path, name):
     args = SimpleNamespace(epochs=1, max_train_batches=3, save_preds=False, patience=20,
                            state="stream", eval_regimes=[dg.parse_regime("0")], train_regimes=[])
     rows = dg.run_model(name, "synthetic", g, ctx, split, 0, args, "cpu", tmp_path)
-    stream = [r for r in rows if r["state"] == "stream"]
-    delay0 = [r for r in rows if r["state"] == "delay0"]
+    stream = [r for r in rows if r["model"] == name and r["state"] == "stream"]
+    delay0 = [r for r in rows if r["model"] == name and r["state"] == "delay0"]
     assert len(stream) == len(delay0) > 0
     for a, b in zip(stream, delay0):
         for key in ("subset", "n", "auc", "macro_f1", "brier", "threshold", "val_auc"):
@@ -423,3 +424,142 @@ def test_train_delays_run_and_never_request_a_cut_after_the_query(tmp_path, monk
     assert len(seen) > 0
     with pytest.raises(SystemExit):
         dg.parse_args(["--train-delays", "7", "--eval-delays", "1", "--model", "TGN"])
+
+
+# ---------------------------------------------------------------------------
+# TGN-timely: span-limited query batches under a delay
+# ---------------------------------------------------------------------------
+
+def _chunks_span_reference(times, lo, hi, size, span):
+    """Naive batching: grow to size, move to the group end, stop at the span end."""
+    out, a = [], lo
+    while a < hi:
+        cut = min(a + size, hi)
+        while cut < hi and times[cut] == times[cut - 1]:
+            cut += 1
+        end = a
+        while end < len(times) and times[end] <= times[a] + span:
+            end += 1
+        b = min(cut, end, hi)
+        out.append((a, b))
+        a = b
+    return out
+
+
+def test_chunks_span_covers_rows_in_order_respects_groups_and_span():
+    df, n = _ties_df(seed=20, m=800, n_levels=300)
+    times = _graph(df, n)["times"]
+    m = len(df)
+    for lo, hi in ((0, m), (97, 613)):
+        for span in (0.0, 15.0, 50.0, 400.0):
+            for size in (1, 7, 200):
+                bounds = list(dg.chunks_span(times, lo, hi, size, span))
+                assert bounds[0][0] == lo and bounds[-1][1] == hi  # covers the range
+                for (a, b), (c, _) in zip(bounds[:-1], bounds[1:]):
+                    assert b == c  # contiguous, in order
+                for a, b in bounds:
+                    assert b > a  # always advances
+                    assert times[b - 1] <= times[a] + span  # no row beyond the span
+                    if b < hi:  # cut never splits a timestamp group
+                        assert times[b - 1] < times[b]
+                assert bounds == _chunks_span_reference(times, lo, hi, size, span)
+    # span 0 leaves exactly the timestamp groups (within the size limit of 200 rows)
+    for a, b in dg.chunks_span(times, 0, m, 200, 0.0):
+        assert np.all(times[a:b] == times[a])
+    # a huge span is chunks()
+    assert list(dg.chunks_span(times, 0, m, 200, 1e18)) == list(dg.chunks(times, 0, m, 200))
+    assert list(dg.chunks_span(times, 0, m, 200, None)) == list(dg.chunks(times, 0, m, 200))
+    with pytest.raises(ValueError):
+        list(dg.chunks_span(times, 0, m, 200, -1.0))
+
+
+def test_timely_scores_equal_present_scores_for_a_very_large_span():
+    df, n, split = _split_df(seed=21, m=900)
+    c1, c2, n_rows = split["c1"], split["c2"], split["n"]
+    g = dg.build_graph(df, n, split, "stream")
+    bb, head = _model("TGN", g)
+    regime = dg.parse_regime("0.01")
+    p_va, p_te = dg.score_regime("TGN", bb, head, g, split, regime, None)
+    p_va_t, p_te_t = dg.score_regime("TGN", bb, head, g, split, regime, None, max_span_s=1e18)
+    np.testing.assert_allclose(p_va_t, p_va, rtol=0, atol=TOL)
+    np.testing.assert_allclose(p_te_t, p_te, rtol=0, atol=TOL)
+    # a small span does change the scores: the test above is not vacuous
+    p_va_s, p_te_s = dg.score_regime("TGN", bb, head, g, split, regime, None, max_span_s=50.0)
+    assert np.abs(np.concatenate([p_va_s, p_te_s]) - np.concatenate([p_va, p_te])).max() > 1e-6
+    assert len(p_va_s) == c2 - c1 and len(p_te_s) == n_rows - c2
+
+
+def test_timely_never_absorbs_an_event_at_or_after_t_minus_delay(monkeypatch):
+    """Spy on every batch_logits call. Absorbed rows are the prefix [0, k) of the stream, and
+    every absorbed row is strictly older than t - delay for each query row scored after it."""
+    df, n, split = _split_df(seed=22, m=900)
+    c1, c2, n_rows = split["c1"], split["c2"], split["n"]
+    g = dg.build_graph(df, n, split, "stream")
+    T = g["times"]
+    delay = 200.0
+    regime = dg.Regime("delay200", "delay", delay)
+    bb, head = _model("TGN", g)
+    real = dg.batch_logits
+    absorbed, query_spans = [], []
+
+    def spy(name, bb_, head_, g_, a, b, update_memory=True):
+        if update_memory:
+            assert a == len(absorbed)  # absorption continues the prefix, no gaps
+            absorbed.extend(range(a, b))
+        else:
+            query_spans.append((a, b))
+            if absorbed:
+                assert np.array_equal(np.array(absorbed), np.arange(len(absorbed)))
+                newest = T[absorbed].max()
+                for q in range(a, b):
+                    assert newest < T[q] - delay, f"row {q} scored with an event at t-delay or later"
+        return real(name, bb_, head_, g_, a, b, update_memory=update_memory)
+
+    monkeypatch.setattr(dg, "batch_logits", spy)
+    bb.memory_bank.__init_memory_bank__()
+    dg._tgn_delayed_scores("TGN", bb, head, g, c1, c2, n_rows, delay, max_span_s=50.0)
+    assert len(query_spans) > 1 and len(absorbed) > 0
+    assert all(T[b - 1] - T[a] <= 50.0 for a, b in query_spans)  # the query batches are span-limited
+    assert [q for a, b in query_spans for q in range(a, b)] == list(range(c1, n_rows))
+    # without the span the same guarantee holds for the present evaluation
+    absorbed.clear()
+    query_spans.clear()
+    bb.memory_bank.__init_memory_bank__()  # memory must start empty for a fresh run
+    dg._tgn_delayed_scores("TGN", bb, head, g, c1, c2, n_rows, delay)
+    assert len(query_spans) >= 1 and len(absorbed) > 0
+
+
+def test_run_model_emits_tgn_and_tgn_timely_rows(tmp_path):
+    df, n, split = _split_df(seed=23, m=900)
+    g = dg.build_graph(df, n, split, "stream")
+    ctx = dg.make_ctx(df, n, split, seed=0, graph_s=0.0)
+    regimes = dg.parse_regimes(["0", "0.01", "frozen"])
+    args = SimpleNamespace(epochs=1, max_train_batches=2, save_preds=True, patience=20,
+                           state="stream", eval_regimes=regimes, train_regimes=[],
+                           save_ckpt=True)
+    rows = dg.run_model("TGN", "synthetic", g, ctx, split, 0, args, "cpu", tmp_path)
+    tgn = {r["state"] for r in rows if r["model"] == "TGN"}
+    timely = {r["state"] for r in rows if r["model"] == "TGN-timely"}
+    assert tgn == {"stream", "delay0", "delay0.01", "delayfrozen"}
+    assert timely == {"delay0", "delay0.01"}  # every delay regime, never the frozen one
+    for r in rows:
+        if r["model"] == "TGN-timely":
+            hp = json.loads(r["hyperparams"])
+            assert hp["max_span_s"] == max(3600.0, 0.02 * hp["delay_s"])
+        else:
+            assert "max_span_s" not in json.loads(r["hyperparams"])
+    assert all(np.isfinite(r["auc"]) for r in rows if r["subset"] == "all")
+    assert any("TGN-timely" in p.name for p in (tmp_path / "preds").iterdir())
+    ckpt = torch.load(tmp_path / "synthetic_TGN_s0.pt", weights_only=False)
+    assert set(ckpt) == {"state", "head", "mem"}
+    assert all(v.device.type == "cpu" for v in ckpt["head"].values())
+
+
+def test_run_model_without_save_ckpt_writes_no_checkpoint(tmp_path):
+    df, n, split = _split_df(seed=24, m=900)
+    g = dg.build_graph(df, n, split, "stream")
+    ctx = dg.make_ctx(df, n, split, seed=0, graph_s=0.0)
+    args = SimpleNamespace(epochs=1, max_train_batches=2, save_preds=False, patience=20,
+                           state="stream", eval_regimes=[], train_regimes=[])
+    dg.run_model("TGN", "synthetic", g, ctx, split, 0, args, "cpu", tmp_path)
+    assert not list(tmp_path.glob("*.pt"))
