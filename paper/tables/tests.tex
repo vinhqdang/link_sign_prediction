@@ -1,7 +1,7 @@
 \begin{table}[t]
 \centering
-\footnotesize\setlength{\tabcolsep}{3pt}
-\caption{Paired AUC comparisons on seed-averaged probabilities, full test set. $\Delta$AUC is the first model minus the second. Intervals (95\%) and $p$-values come from a pigeonhole bootstrap over source and target nodes (1000 draws); $p$ is Holm-adjusted within a family. Family A comprises LagBoost against every other model of Table~\ref{tab:fresh} on every dataset; the strongest competitors are shown. Family B comprises the 24 comparisons shown.}
+\scriptsize\setlength{\tabcolsep}{2.5pt}
+\caption{Paired AUC comparisons on seed-averaged probabilities, full test set. $\Delta$AUC is the first model minus the second. Intervals (95\%) and $p$-values come from a pigeonhole bootstrap over source and target nodes (1000 draws); $p$ is Holm-adjusted within a family. Family A comprises LagBoost against every other model of Table~\ref{tab:fresh} on every dataset; the strongest competitors are shown. Family B comprises the 24 comparisons shown. Differences can deviate by about 0.001 from those of the seed means in the other tables.}
 \label{tab:tests}
 \begin{tabular}{lrrrr}
 \toprule
@@ -16,8 +16,8 @@ LagBoost vs. DyGFormer & $+0.052$ [$+0.024$, $+0.101$] & $+0.032$ [$+0.017$, $+0
 \quad adjusted $p$ & 0.105 & 0.002 & $<$0.001 & $<$0.001 \\
 LagBoost vs. SignDyG (reimpl.) & $+0.053$ [$+0.026$, $+0.085$] & $+0.025$ [$+0.011$, $+0.042$] & $+0.023$ [$+0.017$, $+0.028$] & $+0.017$ [$+0.010$, $+0.026$] \\
 \quad adjusted $p$ & 0.009 & 0.018 & $<$0.001 & 0.001 \\
-LagBoost vs. SignDyG (reimpl., no class weight) & $+0.046$ [$+0.018$, $+0.090$] & -- & -- & -- \\
-\quad adjusted $p$ & 0.142 & -- & -- & -- \\
+LagBoost vs. SignDyG (reimpl., no class weight) & $+0.043$ [$+0.017$, $+0.083$] & $+0.027$ [$+0.013$, $+0.043$] & -- & -- \\
+\quad adjusted $p$ & 0.137 & 0.008 & -- & -- \\
 LagBoost vs. CausalLR & $+0.013$ [$-0.010$, $+0.040$] & $+0.023$ [$+0.011$, $+0.036$] & $+0.009$ [$+0.006$, $+0.012$] & $+0.013$ [$+0.007$, $+0.021$] \\
 \quad adjusted $p$ & 1.000 & 0.010 & $<$0.001 & 0.003 \\
 LagBoost vs. CausalNN & $+0.012$ [$-0.009$, $+0.042$] & $+0.021$ [$+0.010$, $+0.034$] & $+0.003$ [$-0.000$, $+0.006$] & $+0.005$ [$-0.000$, $+0.010$] \\

@@ -485,26 +485,39 @@ def paired_tests(sources: list, tests: dict, datasets: list, n_boot: int = N_BOO
         return pd.DataFrame(columns=cols)
     seed_avg_cache: dict = {}
 
-    def avg(ds, st, m):
-        key = (ds, st, m)
+    def avg(ds, st, m, only=None):
+        """Seed-averaged predictions; ``only`` restricts them to the given seeds."""
+        key = (ds, st, m) if only is None else (ds, st, m, tuple(sorted(only)))
         if key not in seed_avg_cache:
-            ch = choose(sources, key)
-            if ch is None or not ch.files:
+            ch = choose(sources, (ds, st, m))
+            files = {} if ch is None else {s: f for s, f in ch.files.items()
+                                           if only is None or s in only}
+            if not files:
                 seed_avg_cache[key] = None
             else:
-                p, seeds = seed_averaged({key: ch.files}, ds, st, m, tests[ds].y.size)
+                p, seeds = seed_averaged({(ds, st, m): files}, ds, st, m, tests[ds].y.size)
                 seed_avg_cache[key] = (p, seeds)
         return seed_avg_cache[key]
+
+    def pair(fam, ds, st, a, b):
+        """Family C compares two trainings of one neural model, with few seeds: use common seeds."""
+        pa, pb = avg(ds, st, a), avg(ds, st, b)
+        if fam == "C" and pa is not None and pb is not None:
+            both = set(pa[1]) & set(pb[1])
+            if both:
+                return avg(ds, st, a, both), avg(ds, st, b, both), both
+        return pa, pb, None
 
     rows = []
     for ds in {s[1] for s in specs}:
         ts = tests[ds]
         mine = [s for s in specs if s[1] == ds]
         names: dict = {}
-        for _, _, st, a, b in mine:
-            for m in (a, b):
-                if avg(ds, st, m) is not None:
-                    names[f"{st}|{m}"] = avg(ds, st, m)[0]
+        for fam, _, st, a, b in mine:
+            pa, pb, both = pair(fam, ds, st, a, b)
+            for m, p in ((a, pa), (b, pb)):
+                if p is not None:
+                    names[f"{st}|{m}|{both}"] = p[0]
         boot = (cluster_auc_draws(ts.y, names, ts.codes, ts.n_codes, n_boot, seed,
                                   codes2=ts.codes_dst, n_codes2=ts.n_codes_dst)
                 if names else {})
@@ -513,7 +526,7 @@ def paired_tests(sources: list, tests: dict, datasets: list, n_boot: int = N_BOO
                     "n_events": int(ts.y.size),
                     "float32_gap_a": gaps.get((ds, st, a), float("nan")),
                     "float32_gap_b": gaps.get((ds, st, b), float("nan"))}
-            pa, pb = avg(ds, st, a), avg(ds, st, b)
+            pa, pb, both = pair(fam, ds, st, a, b)
             if pa is None or pb is None:
                 rows.append({**base, "status": "missing", "n_seeds_a": len(pa[1]) if pa else 0,
                              "n_seeds_b": len(pb[1]) if pb else 0, "auc_a": np.nan,
@@ -521,7 +534,7 @@ def paired_tests(sources: list, tests: dict, datasets: list, n_boot: int = N_BOO
                              "boot_p": np.nan, "delong_p": np.nan})
                 continue
             auc, S = delong_cov(ts.y, np.column_stack([pa[0], pb[0]]))
-            db = boot[f"{st}|{a}"] - boot[f"{st}|{b}"]
+            db = boot[f"{st}|{a}|{both}"] - boot[f"{st}|{b}|{both}"]
             lo, hi = ci95(db)
             rows.append({**base, "status": "ok", "n_seeds_a": len(pa[1]), "n_seeds_b": len(pb[1]),
                          "auc_a": float(auc[0]), "auc_b": float(auc[1]),
@@ -872,8 +885,9 @@ def tests_tex(tests: pd.DataFrame) -> str:
         "the first model minus the second. Intervals (95\\%) and $p$-values come from a pigeonhole "
         "bootstrap over source and target nodes (1000 draws); $p$ is Holm-adjusted within a family. "
         "Family A comprises LagBoost against every other model of Table~\\ref{tab:fresh} on every "
-        "dataset; the strongest competitors are shown. Family B comprises the 24 comparisons shown.",
-        "tab:tests", "lrrrr", lines).replace(r"\small", r"\footnotesize\setlength{\tabcolsep}{3pt}")
+        "dataset; the strongest competitors are shown. Family B comprises the 24 comparisons shown. "
+        "Differences can deviate by about 0.001 from those of the seed means in the other tables.",
+        "tab:tests", "lrrrr", lines).replace(r"\small", r"\scriptsize\setlength{\tabcolsep}{2.5pt}")
 
 
 def _macro_token(s: str) -> str:

@@ -29,7 +29,7 @@ R_d(f_0)-R_d(f)\le \Delta_d(f_0),
 \end{equation}
 because $R_d(f)\ge R_d^*$. The reduction in log loss obtained by any better predictor at delay $d$ is therefore a lower bound on the avoidable part of the risk of $f_0$. It applies to the whole excess risk, part of which may already be present at delay 0, and not only to the increase caused by the delay. What remains is an upper bound on the information loss, not an estimate of it. Equation~\eqref{eq:decomp} is the usual split of a risk into Bayes risk and divergence, applied to the visible history.
 
-\begin{proposition}[Mixing delays has no cost for an unrestricted learner]\label{prop:mix}
+\begin{proposition}[Mixing observed delays has no cost for an unrestricted learner]\label{prop:mix}
 Let the training delay $D$ be drawn from a distribution $\pi$ with finite support $\mathcal{D}$, independently of the stream, and let $f$ observe $(X_D,D)$. Under the logarithmic loss, the minimiser of $\sum_{d\in\mathcal{D}}\pi_d R_d(f(\cdot,d))$ over all measurable $f$ satisfies $f(\cdot,d)=p_d^*$ almost surely for every $d$ with $\pi_d>0$. If $f$ observes $X_D$ only, the minimal mixture risk is larger by exactly $I(Y;D\mid X_D)$.
 \end{proposition}
 \begin{proof}

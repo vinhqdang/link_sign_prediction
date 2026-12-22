@@ -351,7 +351,8 @@ def _set_cut(sampler: CutSampler, regime: Regime, g: dict, c1: int) -> None:
 
 
 class TrainDelays:
-    """Per-epoch training regimes for DyGFormer: each training row draws one regime uniformly.
+    """Per-epoch training regimes for DyGFormer: each training row draws one entry of the
+    regime list uniformly (a repeated entry has more weight).
 
     'frozen' during training is a snapshot: the visible rows are those before the latest block
     start <= the row. Block starts are row 0 and the linspace(0.2*c1, c1, 5) points moved to
