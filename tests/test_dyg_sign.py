@@ -615,6 +615,15 @@ def _assert_same_outputs(a_dir, b_dir, a_rows, b_rows):
             np.testing.assert_array_equal(za[key], zb[key], err_msg=f"{fname}:{key}")
 
 
+@pytest.fixture(autouse=True)
+def _one_thread():
+    """The resume tests compare runs exactly; threaded kernels sum in a varying order."""
+    k = torch.get_num_threads()
+    torch.set_num_threads(1)
+    yield
+    torch.set_num_threads(k)
+
+
 RESUME_CASES = {
     "TGN": ("TGN", [], []),
     "DyGFormer": ("DyGFormer", [], []),

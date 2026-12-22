@@ -49,11 +49,11 @@ def main():
     out.append(f"\\newcommand{{\\nTGNtimelyOtc}}{{{ {1: 'one seed', 2: 'two seeds', 3: 'three seeds'}[int(q.n_seeds.iloc[0])]}}}")
     r = t[(t.family == "A") & (t.model_b == "DyGFormer") & (t.dataset == "bitcoin-alpha")].iloc[0]
     out.append(f"\\newcommand{{\\pADyGFormerAlpha}}{{adjusted $p={r.holm_p:.3f}$}}")
-    # range of the lead over the neural models at delay 0 (timely TGN where it was run)
+    # range of the lead over the neural models at delay 0 (the better TGN version on each network)
     a = t[(t.family == "A") & t["diff"].notna()].set_index(["dataset", "model_b"])
     rows = []
     for ds in DS:
-        tgn = "TGN-timely" if (ds, "TGN-timely") in a.index else "TGN"
+        tgn = min((m for m in ("TGN", "TGN-timely") if (ds, m) in a.index), key=lambda m: a.loc[(ds, m), "diff"])
         rows += [a.loc[(ds, m)] for m in (tgn, "DyGFormer", "SignDyG-reimpl",
                                          "SignDyG-reimpl-noPW") if (ds, m) in a.index]
     out += [f"\\newcommand{{\\leadNeuralMin}}{{{min(r['diff'] for r in rows):.3f}}}",
