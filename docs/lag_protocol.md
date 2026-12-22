@@ -19,3 +19,12 @@ None of these changes the LagBoost configuration.
 - **`LagBoost-D`:** receives the staleness as an input.
 - **Three other chronological cuts** (training on 50, 60 and 80% of the events).
 - **Tests.** DeLong's test and a bootstrap over sources were replaced by a pigeonhole bootstrap over sources and targets, which is more conservative.
+
+## Confirmation on networks not used in development
+
+Written before any model was run on these networks. The three other cuts of the four main networks overlap the development folds (50% and 60% cuts) or the main test part (80% cut), so they are a sensitivity check and not independent evidence.
+
+- **Selection rule.** Public signed networks with directed edges and timestamps of one day or finer, not used before in this project. Four candidates were inspected (size, time stamps, sign balance only). KONECT *chess* is excluded (monthly timestamps) and KONECT *wikiconflict* is excluded (undirected).
+- **Networks.** *Epinions* (KONECT, trust and distrust with dates; the ratings stamped with the first day are an undated import and are removed) and *Reddit titles* (SNAP, hyperlinks in post titles; related to the Reddit network in the main study, but different posts).
+- **Models.** LagBoost and FreshBoost with the unchanged configuration, CausalLR and CausalNN with their usual selection on the validation part, and the live degree and triad model. Three seeds (one for the last). Split 70/15/15, all six regimes.
+- **Questions.** (1) Is LagBoost at least as accurate as the baselines at delay 0? (2) Does LagBoost exceed FreshBoost at delays of 1 to 90 days and in the frozen regime? Results are reported whatever their direction, and nothing is tuned on them.

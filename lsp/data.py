@@ -12,6 +12,7 @@ from __future__ import annotations
 import gzip
 import logging
 import os
+import tarfile
 import shutil
 import urllib.request
 from dataclasses import dataclass
@@ -164,6 +165,23 @@ def read_reddit(path: Path) -> pd.DataFrame:
     })
 
 
+def read_konect_dated(path: Path) -> pd.DataFrame:
+    """KONECT signed network (tar.bz2 with one ``out.*`` file: src dst weight unix-time).
+
+    The first timestamp marks ratings imported on the first day whose real dates are unknown
+    (69% of the Epinions file). They carry no order, so they are removed.
+    """
+    with tarfile.open(path, "r:bz2") as tar:
+        member = next(m for m in tar.getmembers() if Path(m.name).name.startswith("out."))
+        raw = pd.read_csv(tar.extractfile(member), sep=r"\s+", comment="%", header=None,
+                          names=["src", "dst", "sign", "time"])
+    raw = raw[(raw["sign"] != 0) & (raw["time"] > raw["time"].min())]
+    return pd.DataFrame({"src": raw["src"].astype(str).to_numpy(),
+                         "dst": raw["dst"].astype(str).to_numpy(),
+                         "sign": np.sign(raw["sign"].to_numpy()).astype(np.int64),
+                         "time": raw["time"].to_numpy().astype(np.int64)})
+
+
 def read_synthetic() -> pd.DataFrame:
     """Default synthetic signed temporal network (lsp.synthetic.generate, seed 0); time = event index."""
     from .synthetic import generate  # lazy: keeps the data module light
@@ -240,6 +258,14 @@ DATASETS: dict[str, Dataset] = {d.name: d for d in [
             "soc-redditHyperlinks-body.tsv", True,
             "Subreddit hyperlinks (LINK_SENTIMENT = sign), source -> target subreddit, time from TIMESTAMP",
             read_reddit),
+    _remote("reddit-title", "https://snap.stanford.edu/data/soc-redditHyperlinks-title.tsv",
+            "soc-redditHyperlinks-title.tsv", True,
+            "Subreddit hyperlinks in post titles, same format as reddit-body",
+            read_reddit),
+    _remote("epinions-dated", "http://konect.cc/files/download.tsv.epinions.tar.bz2",
+            "konect-epinions.tar.bz2", True,
+            "Epinions trust/distrust with dates (KONECT); ratings of the import day removed",
+            read_konect_dated),
     Dataset(name="synthetic", temporal=True,
             description="Synthetic signed temporal network with known beta(t), J_b, J_s (lsp.synthetic)",
             read=read_synthetic),
