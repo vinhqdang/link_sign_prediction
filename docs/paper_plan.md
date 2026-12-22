@@ -1,5 +1,7 @@
 # Paper plan: signed temporal energy model for link-sign prediction
 
+Outline: `docs/paper_outline.md` (December 2026), which supersedes sections 1 and 4 below.
+
 Working title: **"Balance, Status and Springs: A Physics-Grounded Energy Model and a Predictability Audit for Link-Sign Prediction in Dynamic Signed Directed Networks"**
 
 Author: Quang-Vinh Dang (British University Vietnam)
