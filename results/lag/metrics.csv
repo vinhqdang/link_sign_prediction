@@ -7986,6 +7986,13 @@ bitcoin-otc,delay0,SignDyG-reimpl-noPW,1,deep_delay,auc_recomputed,0.90974711926
 bitcoin-otc,delay0,SignDyG-reimpl-noPW,1,deep_delay,f1_neg,0.6634214186369958
 bitcoin-otc,delay0,SignDyG-reimpl-noPW,1,deep_delay,logloss,0.5675417398552672
 bitcoin-otc,delay0,SignDyG-reimpl-noPW,1,deep_delay,macro_f1,0.8055202331280217
+bitcoin-otc,delay0,SignDyG-reimpl-noPW,2,deep_delay,ap_neg,0.7346648866791279
+bitcoin-otc,delay0,SignDyG-reimpl-noPW,2,deep_delay,auc,0.907939074003444
+bitcoin-otc,delay0,SignDyG-reimpl-noPW,2,deep_delay,auc_inductive,0.9228547528854404
+bitcoin-otc,delay0,SignDyG-reimpl-noPW,2,deep_delay,auc_recomputed,0.9079390740034442
+bitcoin-otc,delay0,SignDyG-reimpl-noPW,2,deep_delay,f1_neg,0.6513693560325685
+bitcoin-otc,delay0,SignDyG-reimpl-noPW,2,deep_delay,logloss,0.5933031070823307
+bitcoin-otc,delay0,SignDyG-reimpl-noPW,2,deep_delay,macro_f1,0.8004354017216557
 bitcoin-otc,delay0,SignedEdgeBank,0,stream,ap_neg,0.14141224948492226
 bitcoin-otc,delay0,SignedEdgeBank,0,stream,auc,0.5
 bitcoin-otc,delay0,SignedEdgeBank,0,stream,auc_inductive,0.5
