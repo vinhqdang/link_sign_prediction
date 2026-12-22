@@ -426,16 +426,16 @@ def _auc(y: np.ndarray, p: np.ndarray) -> float:
     return float(roc_auc_score(y, p)) if len(np.unique(y)) > 1 else 0.5
 
 
-def _to_cpu(obj):
-    """Copy of a nested dict/list/tuple of tensors with every tensor on the CPU."""
+def _to_cpu(obj, device="cpu"):
+    """Copy of a nested dict/list/tuple of tensors with every tensor on ``device``."""
     if isinstance(obj, torch.Tensor):
-        return obj.detach().cpu()
+        return obj.detach().to(device)
     if isinstance(obj, dict):
-        return {k: _to_cpu(v) for k, v in obj.items()}
+        return {k: _to_cpu(v, device) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [_to_cpu(v) for v in obj]
+        return [_to_cpu(v, device) for v in obj]
     if isinstance(obj, tuple):
-        return tuple(_to_cpu(v) for v in obj)
+        return tuple(_to_cpu(v, device) for v in obj)
     return obj
 
 
@@ -636,7 +636,7 @@ def run_model(name: str, dataset: str, g: dict, ctx, split: dict, seed: int, arg
             bb.load_state_dict(ck["model"])
             head.load_state_dict(ck["head"])
             opt.load_state_dict(ck["optimizer"])
-            best, bad, fit_s = ck["best"], ck["bad"], ck["fit_s"]
+            best, bad, fit_s = _to_cpu(ck["best"], device), ck["bad"], ck["fit_s"]
             epochs_run, stopped = ck["epoch"], ck["stopped"]
             start = ck["epoch"] + 1
             _set_rng_state(ck["rng"])  # after every draw made while building the model

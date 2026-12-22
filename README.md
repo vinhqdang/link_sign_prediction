@@ -24,7 +24,7 @@ Datasets are downloaded on first use into `data/raw/` (git-ignored).
 |---|---|---|---|
 | `bitcoin-otc` | [SNAP soc-sign-bitcoinotc](https://snap.stanford.edu/data/soc-sign-bitcoinotc.csv.gz) | yes | Bitcoin OTC trust ratings in [-10, 10], nonzero ratings; sign = sign(rating); 35,592 edges, 5,881 nodes |
 | `bitcoin-alpha` | [SNAP soc-sign-bitcoinalpha](https://snap.stanford.edu/data/soc-sign-bitcoinalpha.csv.gz) | yes | same format as bitcoin-otc; 24,186 edges, 3,783 nodes |
-| `wiki-rfa` | [SNAP wiki-RfA](https://snap.stanford.edu/data/wiki-RfA.txt.gz) | yes | Wikipedia adminship votes, voter -> candidate, sign = vote (+1 / -1), neutral votes dropped; time from the `DAT` field; 177,256 votes, 10,595 users |
+| `wiki-rfa` | [SNAP wiki-RfA](https://snap.stanford.edu/data/wiki-RfA.txt.gz) | yes | Wikipedia adminship votes, voter -> candidate, sign = vote (+1 / -1), neutral votes dropped; time from the `DAT` field; 177,179 votes, 11,016 users |
 | `reddit-body` | [SNAP soc-redditHyperlinks-body](https://snap.stanford.edu/data/soc-redditHyperlinks-body.tsv) | yes | subreddit hyperlinks, sign = `LINK_SENTIMENT`, time = `TIMESTAMP`; 286,561 edges, 35,776 subreddits |
 | `epinions` | local `data/epinions.csv` | no | trust / distrust; static, time = row order; 840,799 edges, 131,580 nodes |
 | `slashdot` | local `data/slashdot.csv` | no | friend / foe; static, time = row order; 549,202 edges, 82,140 nodes |
@@ -208,6 +208,17 @@ Paired tests are in `results/stream/stats.md`.
 **Diagnostics.** `lsp.diagnostics` cuts the stream into equal-count windows and reports, per window, the STEM core couplings, |J|, positive rate, balanced fraction of closed triangles, and the AUC of the global STEM-const. It writes a CSV and a PNG.
 
 **Synthetic recovery.** `lsp.synthetic` generates a signed temporal network with known rank, balance and beta(t). `lsp.synthetic_check` runs STEM on it and compares the learned knots with the truth. The main run (beta rising 0.5 → 3.0) gives Spearman(learned, true beta) = 0.762, below the 0.8 threshold, with positive J_b and J_s. The control run (beta constant at 1.5) gives Spearman(learned beta, knot index) = −0.833, so the learned temperature drifts over time even when the truth is constant, and the control check does not pass (threshold |ρ| < 0.5). The learned beta trend therefore cannot be read as recovery of the true beta(t) on this generator. Both runs are stored in `results/stream/synthetic_stem_check.json` under `main` and `control`.
+
+## Observation delay and LagBoost
+
+`lsp/lag.py` evaluates sign prediction when events become visible only after a delay `d`: a query at time `t` sees events with `t_i + d < t`. In the frozen regime the history stops at the end of training. LagBoost is a LightGBM ensemble on causal signed features at three time scales. Every training event draws one delay at random. FreshBoost is the same model trained without delay.
+
+```
+python -m lsp.lag --dataset bitcoin-otc --models LagBoost,FreshBoost --seeds 0 1 2 --save-preds --out results/lag_runs
+python -m lsp.dyg_sign --dataset bitcoin-otc --model TGN --seeds 0 --eval-delays 0 1 7 30 90 frozen --out results/tgn_delay
+```
+
+Settings and the order of the experiments are in [`docs/lag_protocol.md`](docs/lag_protocol.md). Per-seed results are in `results/lag/`. The manuscript is in `paper/`; its tables are written by `lsp/paper.py` and the scripts `scripts/paper_*.py`.
 
 ## Layout
 
