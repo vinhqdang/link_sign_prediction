@@ -19,6 +19,10 @@ Models (see ``MODEL_NAMES``): LagBoost, FreshBoost, LagBoost-uniform, LagBoost-m
 LagLogit, FreshLogit, OptRep, STEM-const, STEM-full, leskovec-refit, and the feature-group
 ablations LagBoost-no<group>. Baselines are trained on delay0 features (refit: on the events
 visible at the chunk's first query under the regime) and evaluated under each regime.
+Three further models: LagBoost-D (LagBoost plus the input log1p(staleness in days)),
+leskovec-live (the refit weights, with each query's features computed on the events visible
+to that query) and STEM-N (trained on delay0 inputs, applied under each regime with its
+spring embedding computed on the visible events).
 
     python -m lsp.lag --dataset bitcoin-alpha --models all --seeds 0 1 2 --out results/lag \
         --cache DIR --jobs 4
@@ -55,10 +59,11 @@ from .data import DATASETS, load_dataset  # noqa: E402
 from .metrics import brier_score, evaluate, macro_f1_threshold  # noqa: E402
 from .models import MODELS  # noqa: E402
 from .models.base import sigmoid  # noqa: E402
-from .run_stream import (RESULT_COLUMNS, refit_chunk_edges, save_predictions,  # noqa: E402
-                         score_rows, stream_split, subset_masks, write_results,
-                         write_summary)
-from .stem import CORE_FEATURES, STEMConst  # noqa: E402
+from .run_stream import (EMBED_DIM, RESULT_COLUMNS, SPRING_DIM, refit_chunk_edges,  # noqa: E402
+                         save_predictions, score_rows, stream_split, subset_masks,
+                         write_results, write_summary)
+from .stem import (CORE_FEATURES, STEMConst, STEMNeural,  # noqa: E402
+                   embedding_interactions)
 from .stream import (NodeCounters, PairMemory, SignedSpring, SignedSpringRank,  # noqa: E402
                      TriadEvidence, default_components, feature_index)
 from .temporal import ColumnLogistic, build_heuristic  # noqa: E402
@@ -74,6 +79,7 @@ ALL_REGIMES = REGIMES + tuple(UNSEEN_DAYS)
 # Mixture weights of the training regimes (REGIMES order): half delay0, a tenth each else.
 MIX_P = np.array([0.5, 0.1, 0.1, 0.1, 0.1, 0.1])
 UNIFORM_P = np.full(len(REGIMES), 1.0 / len(REGIMES))
+FINITE_P = np.array([0.5, 0.125, 0.125, 0.125, 0.125, 0.0])  # no frozen snapshots
 FRESH_P = np.array([1.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 assert abs(MIX_P.sum() - 1) < 1e-12 and abs(UNIFORM_P.sum() - 1) < 1e-12
 
@@ -95,11 +101,12 @@ BOOST_PARAMS = dict(learning_rate=0.05, num_leaves=15, min_child_samples=50, sub
 N_TREES = 150
 BAGS = 8
 
-LAG_MODELS = ["LagBoost", "FreshBoost", "LagBoost-uniform", "LagBoost-matched", "LagLogit",
-              "FreshLogit"]
+LAG_MODELS = ["LagBoost", "FreshBoost", "LagBoost-uniform", "LagBoost-finite", "LagBoost-matched", "LagLogit",
+              "FreshLogit", "LagBoost-D"]
 BASE_MODELS = ["OptRep", "STEM-const", "STEM-full"]
-REFIT_MODELS = ["leskovec-refit"]
-MODEL_NAMES = LAG_MODELS + BASE_MODELS + REFIT_MODELS
+REFIT_MODELS = ["leskovec-refit", "leskovec-live"]
+STEMN_MODELS = ["STEM-N"]
+MODEL_NAMES = LAG_MODELS + BASE_MODELS + REFIT_MODELS + STEMN_MODELS
 ABLATION_PREFIX = "LagBoost-no"
 MAIN_MODELS = list(MODEL_NAMES)
 
@@ -107,9 +114,11 @@ _MODEL_SPECS = {
     "LagBoost": ("boost", MIX_P),
     "FreshBoost": ("boost", FRESH_P),
     "LagBoost-uniform": ("boost", UNIFORM_P),
+    "LagBoost-finite": ("boost", FINITE_P),
     "LagBoost-matched": ("matched", None),
     "LagLogit": ("logit", MIX_P),
     "FreshLogit": ("logit", FRESH_P),
+    "LagBoost-D": ("boostD", MIX_P),
 }
 
 
@@ -158,14 +167,13 @@ def _check_limit(T: np.ndarray, limit: np.ndarray) -> None:
 # Features
 # ---------------------------------------------------------------------------
 
-def featurize_limit(df: pd.DataFrame, n_nodes: int, components: list, limit,
-                    t_start: float, time_scale: float):
-    """``lsp.stream.featurize`` with per-row visibility ``limit``.
+def _replay(df: pd.DataFrame, n_nodes: int, components: list, limit, t_start: float,
+            time_scale: float, dtype, embed: bool):
+    """Causal replay with per-row visibility (the engine behind ``featurize_limit``).
 
-    Events are replayed in timestamp groups up to ``limit[s]`` before the rows of each
-    segment (rows sharing a limit and a timestamp) are queried. With ``limit`` equal to the
-    timestamp-group start of every row the result equals ``featurize`` exactly (float32).
-    Returns ``(X float32, names)``.
+    Returns ``(X, E, names)``. ``E`` holds the ``embed`` outputs of the components that define
+    one (as ``lsp.stream.featurize`` does, taken at the query time before the update), and is
+    None unless ``embed``.
     """
     src = df["src"].to_numpy(np.int64)
     dst = df["dst"].to_numpy(np.int64)
@@ -179,9 +187,11 @@ def featurize_limit(df: pd.DataFrame, n_nodes: int, components: list, limit,
     for c in components:
         c.reset(n_nodes, t_start, time_scale)
         names.extend(c.feature_names)
-    X = np.empty((m, len(names)), dtype=np.float32)
+    embedders = [c for c in components if hasattr(c, "embed")] if embed else []
+    X = np.empty((m, len(names)), dtype=dtype)
+    E = np.empty((m, sum(2 * c.dim for c in embedders)), dtype=dtype) if embed else None
     if m == 0:
-        return X, names
+        return X, E, names
     tf = T.astype(np.float64)
     change = np.flatnonzero((np.diff(T) != 0) | (np.diff(limit) != 0)) + 1
     starts = np.concatenate([[0], change]).tolist()
@@ -202,6 +212,26 @@ def featurize_limit(df: pd.DataFrame, n_nodes: int, components: list, limit,
         for c in components:
             X[s:e, col:col + c.n_features] = c.features(src[s:e], dst[s:e], t)
             col += c.n_features
+        if E is not None:
+            ecol = 0
+            for c in embedders:
+                w = 2 * c.dim
+                E[s:e, ecol:ecol + w] = c.embed(src[s:e], dst[s:e], t)
+                ecol += w
+    return X, E, names
+
+
+def featurize_limit(df: pd.DataFrame, n_nodes: int, components: list, limit,
+                    t_start: float, time_scale: float):
+    """``lsp.stream.featurize`` with per-row visibility ``limit``.
+
+    Events are replayed in timestamp groups up to ``limit[s]`` before the rows of each
+    segment (rows sharing a limit and a timestamp) are queried. With ``limit`` equal to the
+    timestamp-group start of every row the result equals ``featurize`` exactly (float32).
+    Returns ``(X float32, names)``.
+    """
+    X, _, names = _replay(df, n_nodes, components, limit, t_start, time_scale, np.float32,
+                          embed=False)
     return X, names
 
 
@@ -287,6 +317,124 @@ def build_base_features(df: pd.DataFrame, n_nodes: int, c1: int, limit, tau_frac
     return featurize_limit(df, n_nodes, comps, limit, t_start, span)
 
 
+def build_stemn_inputs(df: pd.DataFrame, n_nodes: int, c1: int, limit, tau_frac: float,
+                       eta_s: float, eta_x: float, seed: int):
+    """STEM-N inputs under a visibility limit (float64): the base features of
+    ``build_base_features``, then the spring interactions [x_u, x_v, x_u * x_v] of the
+    query-time positions, as ``lsp.run_stream._stem_n_inputs``. The positions come from the
+    same replay, so they use only events with index < limit[row]."""
+    T = df["time"].to_numpy(np.int64)
+    t_start = float(T[0])
+    span = float(T[c1 - 1] - T[0])
+    comps = default_components(tau_frac, eta_s, eta_x, dim=SPRING_DIM, seed=seed)
+    X, E, names = _replay(df, n_nodes, comps, limit, t_start, span, np.float64, embed=True)
+    return np.hstack([X, embedding_interactions(E, EMBED_DIM)]), names
+
+
+def staleness_column(times, c1: int, regime: str) -> np.ndarray:
+    """LagBoost-D input column log1p(staleness in days), one value per row under ``regime``.
+
+    Finite delays: the staleness of every row is its delay (0 for delay0). ``delayfrozen``:
+    the staleness of row i is t_i - T[limit[i]], the time since the first hidden event at or
+    after its limit, or 0 when no event is hidden (limit[i] == len), clipped at 0.
+    """
+    T = np.asarray(times, dtype=np.int64)
+    m = len(T)
+    if regime == "delayfrozen":
+        if m == 0:
+            return np.zeros(0)
+        lim = regime_limits(T, c1, regime)
+        ref = T[np.minimum(lim, m - 1)]
+        days = np.where(lim < m, np.maximum(T - ref, 0), 0).astype(np.float64) / DAY
+    elif regime in REGIME_DAYS or regime in UNSEEN_DAYS:
+        days = np.full(m, float({**REGIME_DAYS, **UNSEEN_DAYS}[regime]))
+    else:
+        raise ValueError(f"unknown regime {regime!r}; choose from {ALL_REGIMES}")
+    return np.log1p(days)
+
+
+def live_leskovec_features(df: pd.DataFrame, n_nodes: int, limit, rows) -> np.ndarray:
+    """The 23 LeskovecFeatures of query rows, each computed on the events visible to it.
+
+    For ``rows[k]`` (a df row; its pair is (src, dst)) the result equals
+    ``LeskovecFeatures(build_from_df(df[:limit[row]])).features`` for that pair: raw counts in
+    the same column order. Events are replayed incrementally in row order. A repeated ordered
+    pair overwrites its sign (last occurrence wins, as in build_from_df); self-loops are
+    ignored. The pair's own edge is excluded from the degree counts, and triads and C(u, v)
+    are summed over common undirected neighbours (iterating over the smaller neighbourhood).
+    Requires ``limit[rows]`` nondecreasing and ``limit[row] <= row``. Returns (len(rows), 23).
+    """
+    src = df["src"].to_numpy(np.int64).tolist()
+    dst = df["dst"].to_numpy(np.int64).tolist()
+    sgn = np.where(df["sign"].to_numpy() > 0, 1, -1).tolist()
+    limit = np.asarray(limit, dtype=np.int64)
+    rows = np.asarray(rows, dtype=np.int64)
+    lim_q = limit[rows]
+    if np.any(np.diff(lim_q) < 0):
+        raise ValueError("limit must be nondecreasing along the query rows")
+    if np.any(lim_q > rows):
+        raise ValueError("a query row cannot see its own or later events")
+    out_adj = [dict() for _ in range(n_nodes)]  # out_adj[u][w]: sign of u -> w
+    in_adj = [dict() for _ in range(n_nodes)]   # in_adj[v][w]: sign of w -> v
+    und = [set() for _ in range(n_nodes)]       # undirected neighbours
+    op, on = [0] * n_nodes, [0] * n_nodes       # out-degree: positive / negative
+    ip, ineg = [0] * n_nodes, [0] * n_nodes     # in-degree: positive / negative
+    F = np.zeros((len(rows), 23), dtype=np.float64)
+    ptr = 0
+    for k in range(len(rows)):
+        while ptr < lim_q[k]:
+            u, v, s = src[ptr], dst[ptr], sgn[ptr]
+            ptr += 1
+            if u == v:
+                continue
+            old = out_adj[u].get(v, 0)
+            if old == s:
+                continue
+            if old > 0:
+                op[u] -= 1
+                ip[v] -= 1
+            elif old < 0:
+                on[u] -= 1
+                ineg[v] -= 1
+            if s > 0:
+                op[u] += 1
+                ip[v] += 1
+            else:
+                on[u] += 1
+                ineg[v] += 1
+            out_adj[u][v] = s
+            in_adj[v][u] = s
+            if v not in und[u]:
+                und[u].add(v)
+                und[v].add(u)
+        r = int(rows[k])
+        u, v = src[r], dst[r]
+        ou, iu = out_adj[u], in_adj[u]
+        ov, iv = out_adj[v], in_adj[v]
+        own = ou.get(v, 0)
+        own_pos, own_neg, own_any = int(own > 0), int(own < 0), int(own != 0)
+        cand, other = (und[u], und[v]) if len(und[u]) <= len(und[v]) else (und[v], und[u])
+        C = 0
+        tri = [0] * 16
+        for w in cand:
+            if w not in other:
+                continue
+            C += 1
+            ow, iw = ou.get(w, 0), iu.get(w, 0)  # u -> w, w -> u
+            vw, vo = iv.get(w, 0), ov.get(w, 0)  # w -> v, v -> w
+            a = (ow > 0, ow < 0, iw > 0, iw < 0)
+            b = (vw > 0, vw < 0, vo > 0, vo < 0)
+            for i in range(4):
+                if a[i]:
+                    for j in range(4):
+                        if b[j]:
+                            tri[4 * i + j] += 1
+        F[k, :7] = (ip[v] - own_pos, ineg[v] - own_neg, op[u] - own_pos, on[u] - own_neg, C,
+                    op[u] + on[u] - own_any, ip[v] + ineg[v] - own_any)
+        F[k, 7:] = tri
+    return F
+
+
 def columns_without(names: list[str], group: str | None) -> np.ndarray:
     """Column indices of the features that are not in ``group`` (all of them if None)."""
     if group is None:
@@ -307,6 +455,10 @@ def _feature_job(job: dict):
     limit = regime_limits(df["time"].to_numpy(np.int64), job["c1"], job["regime"])
     if job["kind"] == "lag":
         X, _ = build_lag_features(df, job["n_nodes"], job["c1"], limit)
+    elif job["kind"] == "stemn":
+        hp = job["hp"]
+        X, _ = build_stemn_inputs(df, job["n_nodes"], job["c1"], limit, hp["tau_frac"],
+                                  hp["eta_s"], hp["eta_x"], job["seed"])
     else:
         hp = job["hp"]
         X, _ = build_base_features(df, job["n_nodes"], job["c1"], limit, hp["tau_frac"],
@@ -405,6 +557,34 @@ def refit_predictions(df: pd.DataFrame, n_nodes: int, seed: int, c1: int, n: int
     return P
 
 
+def _predict_live(model, F: np.ndarray) -> np.ndarray:
+    """Probabilities of a chunk model (``_visible_model``) on live feature rows ``F``."""
+    if len(F) == 0:
+        return np.zeros(0)
+    if isinstance(model, _ConstRate):
+        return np.full(len(F), model.p, dtype=np.float64)
+    if model.clf is None:  # LeskovecLR with a single sign class after deduplication
+        return np.full(len(F), model.const, dtype=np.float64)
+    return model.clf.predict_proba(model.scaler.transform(np.log1p(F)))[:, 1]
+
+
+def live_refit_predictions(df: pd.DataFrame, n_nodes: int, seed: int, c1: int, n: int,
+                           limit: np.ndarray, times: np.ndarray) -> np.ndarray:
+    """leskovec-live under a regime. The weights of each chunk are those of leskovec-refit
+    (fitted on the events visible at the chunk's first query row); each row's 23 features are
+    computed on the events visible to that row (``live_leskovec_features``)."""
+    edges = refit_chunk_edges(times, c1, n)
+    F = live_leskovec_features(df, n_nodes, limit, np.arange(c1, n))
+    P = np.empty(n - c1, dtype=np.float64)
+    cache: dict[int, object] = {}
+    for a, b in zip(edges[:-1], edges[1:]):
+        L = int(limit[a])
+        if L not in cache:
+            cache[L] = _visible_model(df, n_nodes, L, seed)
+        P[a - c1:b - c1] = _predict_live(cache[L], F[a - c1:b - c1])
+    return P
+
+
 class _EvalCtx:
     """The attributes ``score_rows`` and ``subset_masks`` read (one regime per instance)."""
 
@@ -493,6 +673,7 @@ def run_dataset_seed(dataset: str, df_full: pd.DataFrame, n_nodes: int, seed: in
     stem_hp, stem_source = stem_hyperparams(Path(args.stem_params_dir), dataset, c1, c2)
     need_lag = any(is_lag_model(m) for m in models)
     need_base = any(m in BASE_MODELS for m in models)
+    need_stemn = any(m in STEMN_MODELS for m in models)
     eval_regimes = [r for r in ALL_REGIMES if r in regimes]
     base_regimes = [r for r in ALL_REGIMES if r in set(eval_regimes) | {"delay0"}]
     key = f"{dataset}__{split['tag'] or 'std'}__c1-{c1}__n-{n}"
@@ -514,6 +695,12 @@ def run_dataset_seed(dataset: str, df_full: pd.DataFrame, n_nodes: int, seed: in
             jobs.append({"kind": "base", "regime": r, "df": df, "n_nodes": n_nodes, "c1": c1,
                          "seed": seed, "hp": stem_hp, "cache": cache_path(base_tag, r)})
             slots.append(("base", r))
+    if need_stemn:
+        for r in base_regimes:
+            jobs.append({"kind": "stemn", "regime": r, "df": df, "n_nodes": n_nodes, "c1": c1,
+                         "seed": seed, "hp": stem_hp,
+                         "cache": cache_path("stemn-" + base_tag, r)})
+            slots.append(("stemn", r))
     if cache_dir is not None:
         Path(cache_dir).mkdir(parents=True, exist_ok=True)
     feats, featurize_s = {}, 0.0
@@ -546,25 +733,61 @@ def run_dataset_seed(dataset: str, df_full: pd.DataFrame, n_nodes: int, seed: in
     for model in models:
         if is_lag_model(model):
             _run_lag(model, feats, y01, c1, c2, n, seed, bags, n_trees, eval_regimes,
-                     lambda r, pv, pt, fs, h: emit(r, model, pv, pt, fs, h))
+                     lambda r, pv, pt, fs, h: emit(r, model, pv, pt, fs, h), times=times)
         elif model in BASE_MODELS:
             _run_base(model, feats, y01, c1, c2, n, seed, eval_regimes, stem_hp, stem_source,
                       lambda r, pv, pt, fs, h: emit(r, model, pv, pt, fs, h))
+        elif model in STEMN_MODELS:
+            _run_stemn(model, feats, y01, c1, c2, n, seed, eval_regimes, stem_hp, stem_source,
+                       lambda r, pv, pt, fs, h: emit(r, model, pv, pt, fs, h))
         elif model in REFIT_MODELS:
             for r in eval_regimes:
                 t0 = time.perf_counter()
-                P = refit_predictions(df, n_nodes, seed, c1, n, regime_limits(times, c1, r), times)
-                hyper = {"regime": r, "chunks": 20, "visible_at_chunk_start": True}
+                limit_r = regime_limits(times, c1, r)
+                if model == "leskovec-live":
+                    P = live_refit_predictions(df, n_nodes, seed, c1, n, limit_r, times)
+                    hyper = {"regime": r, "chunks": 20, "visible_at_chunk_start": True,
+                             "features": "visible_to_query"}
+                else:
+                    P = refit_predictions(df, n_nodes, seed, c1, n, limit_r, times)
+                    hyper = {"regime": r, "chunks": 20, "visible_at_chunk_start": True}
                 emit(r, model, P[:c2 - c1], P[c2 - c1:], time.perf_counter() - t0, hyper)
         else:
             raise KeyError(model)
     return rows
 
 
-def _run_lag(model, feats, y01, c1, c2, n, seed, bags, n_trees, eval_regimes, emit):
+def _run_lag_staleness(model, feats, y01, c1, c2, n, seed, bags, n_trees, eval_regimes, times,
+                       emit):
+    """LagBoost-D: the LagBoost mixture with one extra column log1p(staleness in days). Each
+    training row takes the staleness of its drawn regime; the evaluation rows take the
+    staleness of the evaluated regime. Draws and seeds are those of LagBoost."""
+    _, probs, _ = lag_model_spec(model)
+    planes = [i for i, p in enumerate(probs) if p > 0]
+    pvec = probs[planes]
+    stack = np.stack([np.hstack([feats[("lag", REGIMES[i])][:c1],
+                                 staleness_column(times, c1, REGIMES[i])[:c1, None]])
+                      for i in planes])
+    t0 = time.perf_counter()
+    boosters = fit_boost(stack, y01[:c1], pvec, seed, bags, np.arange(stack.shape[2]), n_trees)
+    fit_s = time.perf_counter() - t0
+    mix = {REGIMES[i]: float(probs[i]) for i in planes}
+    for r in eval_regimes:
+        X = np.hstack([feats[("lag", r)], staleness_column(times, c1, r)[:, None]])
+        hyper = {"features": "lag+log_staleness", "mixture": mix, "bags": bags,
+                 "n_trees": n_trees, "ablate": None}
+        emit(r, predict_boost(boosters, X[c1:c2]), predict_boost(boosters, X[c2:n]), fit_s, hyper)
+
+
+def _run_lag(model, feats, y01, c1, c2, n, seed, bags, n_trees, eval_regimes, emit, times=None):
     kind, probs, group = lag_model_spec(model)
     names = lag_feature_names()
     cols = columns_without(names, group)
+    if kind == "boostD":
+        if times is None:
+            raise ValueError("LagBoost-D needs the event times")
+        return _run_lag_staleness(model, feats, y01, c1, c2, n, seed, bags, n_trees,
+                                  eval_regimes, times, emit)
     if kind == "matched":
         for r in eval_regimes:
             X = feats[("lag", r)]
@@ -621,6 +844,30 @@ def _run_base(model, feats, y01, c1, c2, n, seed, eval_regimes, stem_hp, stem_so
     for r in eval_regimes:
         X = feats[("base", r)]
         emit(r, _nonempty(pred, X[c1:c2]), _nonempty(pred, X[c2:n]), fit_s, hyper)
+
+
+def _run_stemn(model, feats, y01, c1, c2, n, seed, eval_regimes, stem_hp, stem_source, emit):
+    """STEM-N as ``run_stream._fit_stem_n``: the STEM-const offset and the residual network are
+    fitted on the delay0 inputs (early stopping on the delay0 validation rows). The fixed
+    model is then applied to the inputs of each regime, whose spring positions and features
+    use the regime's visibility limit."""
+    names = base_feature_names()
+    nb = len(names)
+    core = feature_index(names, CORE_FEATURES)
+    X0 = feats[("stemn", "delay0")]
+    t0 = time.perf_counter()
+    sc = STEMConst(seed=seed).fit(X0[:c1, :nb][:, core], y01[:c1])
+    offset0 = sc.logit_std(X0[:, :nb][:, core])
+    net = STEMNeural(seed=seed)
+    net.fit(X0[:c1], offset0[:c1], y01[:c1], X0[c1:c2], offset0[c1:c2], y01[c1:c2])
+    fit_s = time.perf_counter() - t0
+    hyper = {"features": "stemn", "trained_on": "delay0", **stem_hp, "hp_source": stem_source}
+    for r in eval_regimes:
+        Xr = feats[("stemn", r)]
+        off = sc.logit_std(Xr[:, :nb][:, core])
+        p_va = net.predict_proba(Xr[c1:c2], off[c1:c2])
+        p_te = net.predict_proba(Xr[c2:n], off[c2:n]) if n > c2 else np.zeros(0)  # dev: none
+        emit(r, p_va, p_te, fit_s, hyper)
 
 
 # ---------------------------------------------------------------------------

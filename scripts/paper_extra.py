@@ -28,6 +28,9 @@ def main():
         out += [f"\\newcommand{{\\coldDst{k}}}{{{100 * r.share_no_visible_dst:.0f}}}",
                 f"\\newcommand{{\\coldSrc{k}}}{{{100 * r.share_no_visible_src:.0f}}}",
                 f"\\newcommand{{\\coldBoth{k}}}{{{100 * r.share_neither:.0f}}}"]
+    t = pd.read_csv(R / "tests.csv")
+    for r in t[(t.family == "A") & (t.model_b == "SignDyG-reimpl")].itertuples():
+        out.append(f"\\newcommand{{\\diffASignDyG{DS[r.dataset]}}}{{{r.diff:.3f}}}")
     (ROOT / "paper" / "numbers_extra.tex").write_text("\n".join(out) + "\n")
 
     L = [r"\begin{table}[t]\centering\small",

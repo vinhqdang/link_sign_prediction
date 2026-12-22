@@ -268,3 +268,19 @@ def test_cli_writes_all_outputs(toy_runs, tmp_path, monkeypatch):
     assert numbers.read_text().count("\\newcommand") > 0
     tidy = pd.read_csv(csv / "metrics.csv")
     assert set(tidy.columns) == {"dataset", "state", "model", "seed", "source", "metric", "value"}
+
+
+def test_pigeonhole_weights_are_wider_and_reduce_to_one_way():
+    from lsp.paper import cluster_auc_draws
+    rng = np.random.default_rng(0)
+    n = 4000
+    src, dst = rng.integers(0, 60, n), rng.integers(0, 60, n)
+    eff = rng.normal(size=60)
+    y = (eff[dst] + rng.normal(size=n) > 0).astype(int)
+    s = {"a": eff[dst] + rng.normal(size=n)}
+    one = cluster_auc_draws(y, s, src, 60, 200, 0)["a"]
+    two = cluster_auc_draws(y, s, src, 60, 200, 0, codes2=dst, n_codes2=60)["a"]
+    assert np.std(two) > np.std(one)  # target-level variation is only seen by the two-way draws
+    const = cluster_auc_draws(y, s, src, 60, 50, 0, codes2=np.zeros(n, dtype=int), n_codes2=1)["a"]
+    # a single target cluster always has multiplicity one, so the AUC stays a one-way draw
+    assert np.isfinite(const).all() and abs(const.mean() - one.mean()) < 0.02

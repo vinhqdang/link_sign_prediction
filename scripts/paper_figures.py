@@ -26,7 +26,7 @@ TICKS = ["0", "1", "7", "30", "90", "frozen"]
 INK, MUTED, GRID = "#191919", "#666666", "#e3e3e3"
 SERIES = [("LagBoost", "LagBoost", "#257de0", "o", "-"),
           ("FreshBoost", "FreshBoost", "#f47230", "s", "-"),
-          ("TGN", "TGN", "#00b894", "^", "-"),
+          ("TGN-timely", "TGN", "#00b894", "^", "-"),
           ("DyGFormer", "DyGFormer", "#8a8a8a", "D", "--")]
 plt.rcParams.update({"font.size": 8, "font.family": "serif", "axes.edgecolor": MUTED,
                      "text.color": INK, "axes.labelcolor": INK, "xtick.color": MUTED,
@@ -49,11 +49,12 @@ def delay_figure():
     for ax, (ds, title) in zip(axes, DATASETS):
         for model, label, col, mk, ls in SERIES:
             y = [auc.get((ds, model, s), np.nan) for s in STATES]
-            if np.all(np.isnan(y)):
+            if np.sum(~np.isnan(y)) < 2:
                 continue
-            ax.plot(range(5), y[:5], ls, color=col, lw=1.5, marker=mk, ms=4, mec="white",
-                    mew=0.5, label=label, zorder=5 if model == "LagBoost" else 3)
-            ax.plot([5.4], y[5:], mk, color=col, ms=4.5, mec="white", mew=0.5)
+            ax.plot(range(5), y[:5], ls, color=col, lw=1.5, marker=mk, mec="white",
+                    ms=3 if model == "LagBoost" else 4.5, mew=0.4, label=label, zorder=5 if model == "LagBoost" else 3)
+            ax.plot([5.4], y[5:], mk, color=col, mec="white", mew=0.4,
+                    ms=3 if model == "LagBoost" else 5, zorder=5 if model == "LagBoost" else 3)
         ax.axvline(4.7, color=GRID, lw=0.8)
         ax.set_xticks([0, 1, 2, 3, 4, 5.4], TICKS)
         ax.set_title(title, fontsize=8.5)

@@ -75,30 +75,32 @@ METRICS = ["auc", "macro_f1", "f1_neg", "ap_neg", "logloss", "auc_inductive", "a
 MODEL_LABEL = {
     "SEMBA": "SEMBA", "PolarDSN": "PolarDSN", "IDP-DSN": "IDP-DSN",
     "SignDyG-reimpl": "SignDyG (reimpl.)", "SignDyG-published": "SignDyG (published)",
-    "TGN": "TGN", "DyGFormer": "DyGFormer", "DyGFormer-delay": "DyGFormer-delay",
-    "leskovec-static": "Degree+triad LR, static", "leskovec-refit": "Degree+triad LR, refitted",
+    "TGN": "TGN (batch memory)", "TGN-timely": "TGN (timely memory)", "DyGFormer": "DyGFormer", "DyGFormer-delay": "DyGFormer-delay",
+    "leskovec-static": "Degree+triad LR, frozen", "leskovec-refit": "Degree+triad LR, refitted",
+    "leskovec-live": "Degree+triad LR", "LagBoost-D": "LagBoost-D",
     "OptRep": "OptRep", "STEM-const": "CausalLR-6", "STEM-full": "CausalLR",
     "STEM-N": "CausalNN", "FreshBoost": "FreshBoost", "LagBoost": "LagBoost",
     "LagBoost-matched": "LagBoost-matched", "LagBoost-uniform": "LagBoost-uniform",
+    "LagBoost-finite": "LagBoost-finite",
     "FreshLogit": "FreshLogit", "LagLogit": "LagLogit",
 }
 FRESH_GROUPS = [
     ("Published dynamic signed models",
      ["SEMBA", "PolarDSN", "IDP-DSN", "SignDyG-reimpl", "SignDyG-published"]),
-    ("Temporal graph models", ["TGN", "DyGFormer"]),
-    ("Feature models", ["leskovec-static", "leskovec-refit", "OptRep", "STEM-const", "STEM-full",
+    ("Temporal graph models", ["TGN", "TGN-timely", "DyGFormer"]),
+    ("Feature models", ["leskovec-static", "leskovec-live", "OptRep", "STEM-const", "STEM-full",
                         "STEM-N"]),
     ("This paper", ["FreshBoost", "LagBoost"]),
 ]
 SIGNDYG_PUBLISHED_AUC = {"bitcoin-alpha": 0.811, "bitcoin-otc": 0.896}
-DELAY_MODELS = ["OptRep", "STEM-full", "leskovec-refit", "TGN", "DyGFormer", "DyGFormer-delay",
-                "FreshBoost", "LagBoost", "LagBoost-matched", "LagBoost-uniform", "FreshLogit",
-                "LagLogit"]
-METRICS_FRESH_MODELS = ["SignDyG-reimpl", "TGN", "DyGFormer", "STEM-full", "STEM-N", "FreshBoost",
+DELAY_MODELS = ["TGN-timely", "DyGFormer", "DyGFormer-delay", "leskovec-live", "OptRep", "STEM-full",
+                "STEM-N", "FreshLogit", "LagLogit", "FreshBoost", "LagBoost", "LagBoost-D",
+                "LagBoost-uniform", "LagBoost-matched"]
+METRICS_FRESH_MODELS = ["SignDyG-reimpl", "TGN", "TGN-timely", "DyGFormer", "STEM-full", "STEM-N", "FreshBoost",
                         "LagBoost"]
 ABLATION_GROUPS = ["counters", "pair", "triads", "status", "spring", "gaps"]
-STRONG_OTHERS_A = ["TGN", "DyGFormer", "SignDyG-reimpl", "STEM-full", "STEM-N"]
-FAMILY_D_OTHERS = ["DyGFormer", "TGN", "DyGFormer-delay"]
+STRONG_OTHERS_A = ["TGN", "TGN-timely", "DyGFormer", "SignDyG-reimpl", "STEM-full", "STEM-N"]
+FAMILY_D_OTHERS = ["DyGFormer", "TGN-timely", "leskovec-live", "STEM-full", "STEM-N", "LagLogit", "DyGFormer-delay"]
 
 _LAG_RE = re.compile(r"^(?P<ds>[^_]+)_(?P<st>delay[a-z0-9]+)_(?P<model>.+)_s(?P<seed>\d+)\.npz$")
 _CUT_PREFIX = re.compile(r"^cut\d")
@@ -214,6 +216,8 @@ class TestSet:
     first_dst: np.ndarray   # first row index of each node as target (n if none)
     codes: np.ndarray       # test row -> index of its source node among test sources
     n_codes: int
+    codes_dst: np.ndarray | None = None
+    n_codes_dst: int = 0
 
 
 def build_testset(name: str, df_full: pd.DataFrame, n_nodes: int) -> TestSet:
@@ -229,9 +233,11 @@ def build_testset(name: str, df_full: pd.DataFrame, n_nodes: int) -> TestSet:
     first_dst = np.full(n_nodes, n, dtype=np.int64)
     np.minimum.at(first_dst, dst, np.arange(n, dtype=np.int64))
     uniq, codes = np.unique(src[c2:n], return_inverse=True)
+    uniq_d, codes_d = np.unique(dst[c2:n], return_inverse=True)
     return TestSet(name=name, n_nodes=n_nodes, c1=c1, c2=c2, n=n, times=times, src=src, dst=dst,
                    y=y, first_src=first_src, first_dst=first_dst,
-                   codes=codes.astype(np.int64), n_codes=int(uniq.size))
+                   codes=codes.astype(np.int64), n_codes=int(uniq.size),
+                   codes_dst=codes_d.astype(np.int64), n_codes_dst=int(uniq_d.size))
 
 
 # ---------------------------------------------------------------------------
@@ -400,8 +406,11 @@ def weighted_auc(y, s, w) -> float:
 
 
 def cluster_auc_draws(y, scores: dict, codes: np.ndarray, n_codes: int, n_boot: int = N_BOOT,
-                      seed: int = BOOT_SEED, chunk: int = 100) -> dict:
+                      seed: int = BOOT_SEED, chunk: int = 100, codes2=None, n_codes2: int = 0) -> dict:
     """Cluster bootstrap of the AUC of each score vector.
+
+    With ``codes2`` (target nodes) this is the pigeonhole bootstrap: sources and targets are
+    resampled independently and an event gets the product of the two multiplicities.
 
     Each replicate draws ``n_codes`` source nodes with replacement. An event gets the
     multiplicity of its source node as weight, so all events of a drawn node count with
@@ -417,6 +426,10 @@ def cluster_auc_draws(y, scores: dict, codes: np.ndarray, n_codes: int, n_boot: 
         flat = (np.arange(C, dtype=np.int64)[:, None] * n_codes + idx).ravel()
         counts = np.bincount(flat, minlength=C * n_codes).reshape(C, n_codes).astype(np.float64)
         W = counts[:, codes]
+        if codes2 is not None:
+            idx2 = rng.integers(0, n_codes2, size=(C, n_codes2))
+            flat2 = (np.arange(C, dtype=np.int64)[:, None] * n_codes2 + idx2).ravel()
+            W = W * np.bincount(flat2, minlength=C * n_codes2).reshape(C, n_codes2)[:, codes2]
         for k, pr in prep.items():
             out[k][c0:c0 + C] = _auc_rows(W, pr)
     return out
@@ -435,8 +448,8 @@ def _test_specs(sources: list, tests: dict, datasets: list) -> list:
     for ds in datasets:
         if ds not in tests:
             continue
-        d0 = {m for (_, st, m) in keys_by_ds[ds] if st == "delay0"} | set(STRONG_OTHERS_A)
-        d0.discard("LagBoost")
+        # Family A: every other model of the delay-0 table (not our own variants or ablations).
+        d0 = {m for _, ms in FRESH_GROUPS for m in ms} - {"LagBoost", "SignDyG-published"}
         for m in sorted(d0):
             specs.append(("A", ds, "delay0", "LagBoost", m))
         for st in SIX:
@@ -449,6 +462,15 @@ def _test_specs(sources: list, tests: dict, datasets: list) -> list:
     return specs
 
 
+def _norm_p(diff: float, se: float) -> float:
+    """Two-sided normal p-value of a difference with a bootstrap standard error."""
+    if not (math.isfinite(diff) and math.isfinite(se)):
+        return float("nan")
+    if se == 0.0:
+        return 1.0 if diff == 0.0 else 0.0
+    return math.erfc(abs(diff) / se / math.sqrt(2.0))
+
+
 def paired_tests(sources: list, tests: dict, datasets: list, n_boot: int = N_BOOT,
                  seed: int = BOOT_SEED, gaps: dict | None = None) -> pd.DataFrame:
     """Paired tests of the families A-D. ``gaps`` maps (dataset, state, model) to the largest
@@ -457,7 +479,7 @@ def paired_tests(sources: list, tests: dict, datasets: list, n_boot: int = N_BOO
     gaps = gaps or {}
     specs = _test_specs(sources, tests, datasets)
     cols = ["family", "dataset", "state", "model_a", "model_b", "status", "n_seeds_a",
-            "n_seeds_b", "n_events", "auc_a", "auc_b", "diff", "ci_lo", "ci_hi", "delong_p",
+            "n_seeds_b", "n_events", "auc_a", "auc_b", "diff", "ci_lo", "ci_hi", "boot_p", "delong_p",
             "holm_p", "float32_gap_a", "float32_gap_b"]
     if not specs:
         return pd.DataFrame(columns=cols)
@@ -483,7 +505,8 @@ def paired_tests(sources: list, tests: dict, datasets: list, n_boot: int = N_BOO
             for m in (a, b):
                 if avg(ds, st, m) is not None:
                     names[f"{st}|{m}"] = avg(ds, st, m)[0]
-        boot = (cluster_auc_draws(ts.y, names, ts.codes, ts.n_codes, n_boot, seed)
+        boot = (cluster_auc_draws(ts.y, names, ts.codes, ts.n_codes, n_boot, seed,
+                                  codes2=ts.codes_dst, n_codes2=ts.n_codes_dst)
                 if names else {})
         for fam, _, st, a, b in mine:
             base = {"family": fam, "dataset": ds, "state": st, "model_a": a, "model_b": b,
@@ -495,7 +518,7 @@ def paired_tests(sources: list, tests: dict, datasets: list, n_boot: int = N_BOO
                 rows.append({**base, "status": "missing", "n_seeds_a": len(pa[1]) if pa else 0,
                              "n_seeds_b": len(pb[1]) if pb else 0, "auc_a": np.nan,
                              "auc_b": np.nan, "diff": np.nan, "ci_lo": np.nan, "ci_hi": np.nan,
-                             "delong_p": np.nan})
+                             "boot_p": np.nan, "delong_p": np.nan})
                 continue
             auc, S = delong_cov(ts.y, np.column_stack([pa[0], pb[0]]))
             db = boot[f"{st}|{a}"] - boot[f"{st}|{b}"]
@@ -503,11 +526,12 @@ def paired_tests(sources: list, tests: dict, datasets: list, n_boot: int = N_BOO
             rows.append({**base, "status": "ok", "n_seeds_a": len(pa[1]), "n_seeds_b": len(pb[1]),
                          "auc_a": float(auc[0]), "auc_b": float(auc[1]),
                          "diff": float(auc[0] - auc[1]), "ci_lo": lo, "ci_hi": hi,
+                         "boot_p": _norm_p(float(auc[0] - auc[1]), float(np.nanstd(db, ddof=1))),
                          "delong_p": delong_p(auc, S, 0, 1)})
     df = pd.DataFrame(rows)
     df["holm_p"] = np.nan
     for _, g in df.groupby("family"):
-        df.loc[g.index, "holm_p"] = holm(g["delong_p"].to_numpy())
+        df.loc[g.index, "holm_p"] = holm(g["boot_p"].to_numpy())
     df["_fam"] = df["family"].map({"A": 0, "B": 1, "C": 2, "D": 3})
     df = df.sort_values(["_fam", "dataset", "state", "model_b"], kind="stable")
     return df[cols].reset_index(drop=True)
@@ -697,6 +721,8 @@ def delay_tex(lookup: dict) -> str:
         marks["mean"] = _marks({m: means[m][1] for m in DELAY_MODELS})
         for m in DELAY_MODELS:
             per, mean6 = means[m]
+            if not any(math.isfinite(x[0]) for x in per):
+                continue  # not run on this dataset
             cells = [_cell(per[j], bold=m in marks[j][0]) for j in range(len(cols))]
             mtxt = "--" if not math.isfinite(mean6) else f"{mean6:.3f}"
             if math.isfinite(mean6) and m in marks["mean"][0]:
@@ -706,8 +732,10 @@ def delay_tex(lookup: dict) -> str:
     return _table(
         "Test AUC under observation delay. Mean over seeds, small $\\pm$ is the standard "
         "deviation; superscript gives seeds when not 10. Mean is over the six regimes and shown "
-        "only for complete rows. Bold: best in each column within a dataset block.",
-        "tab:delay", "lrrrrrrr", lines)
+        "only for complete rows. OptRep, CausalLR and the degree+triad model are nearly "
+        "deterministic and were run with one seed here, so their delay-0 values can differ by 0.001 "
+        "from Table~\\ref{tab:fresh}. Bold: best in each column within a dataset block.",
+        "tab:delay", "lrrrrrrr", lines).replace(r"\small", r"\scriptsize")
 
 
 def metrics_fresh_tex(lookup: dict) -> str:
@@ -726,7 +754,7 @@ def metrics_fresh_tex(lookup: dict) -> str:
             cells = [_cell(stats[m][j], bold=m in marks[j][0]) for j in range(len(specs))]
             lines.append(" & ".join([MODEL_LABEL[m]] + cells) + r" \\")
     return _table(
-        "Delay-0 metrics for the main models. Mean over seeds, small $\\pm$ is the standard "
+        "Other metrics at delay 0. Mean over seeds, small $\\pm$ is the standard "
         "deviation; superscript gives seeds when not 10. Macro-F1 and F1 (neg) use the "
         "validation-chosen threshold. Bold: best in each column within a dataset block (lowest "
         "for log loss).",
@@ -754,11 +782,12 @@ def _signed(val: tuple) -> str:
 
 
 def ablation_tex(auc_map: dict) -> str:
-    regs = ["delay0", "delay7", "delayfrozen"]
-    lines = [r"LagBoost minus & 0 & 7 & frozen & Mean \\"]
+    regs = list(SIX)
+    lines = [r" & \multicolumn{6}{c}{Observation delay (days)} & \\", r"\cmidrule(lr){2-7}",
+             r"Removed block & 0 & 1 & 7 & 30 & 90 & frozen & Mean \\"]
     for ds in DATASETS:
         lines.append(r"\midrule")
-        lines.append(rf"\multicolumn{{5}}{{l}}{{\emph{{{DS_LABEL[ds]}}}}} \\")
+        lines.append(rf"\multicolumn{{8}}{{l}}{{\emph{{{DS_LABEL[ds]}}}}} \\")
         for g in ABLATION_GROUPS:
             abl = f"LagBoost-no{g}"
             vals = [_paired(auc_map, ds, r, "LagBoost", abl) for r in regs]
@@ -769,12 +798,12 @@ def ablation_tex(auc_map: dict) -> str:
             else:
                 mean_cell = "--"
             cells = [_signed(v) for v in vals] + [mean_cell]
-            lines.append(" & ".join([f"{abl}"] + cells) + r" \\")
+            lines.append(" & ".join([g.capitalize()] + cells) + r" \\")
     return _table(
-        "Feature-group ablation of LagBoost: AUC of LagBoost minus AUC of the model with one group "
-        "removed, on the seeds present for both (positive: the group helps). Superscript: seeds "
-        "in common when not 10. Mean is the average of the three regimes.",
-        "tab:ablation", "lrrrr", lines)
+        "AUC of LagBoost minus AUC of the same model without one feature block, by observation "
+        "delay (positive: the block helps). Superscript: seeds in common when not 10. Mean is the "
+        "average of the six regimes.",
+        "tab:ablation", "lrrrrrrr", lines).replace(r"\small", r"\footnotesize\setlength{\tabcolsep}{4pt}")
 
 
 def unseen_tex(lookup: dict, auc_map: dict) -> str:
@@ -784,15 +813,16 @@ def unseen_tex(lookup: dict, auc_map: dict) -> str:
     for ds in DATASETS:
         lines.append(r"\midrule")
         lines.append(rf"\multicolumn{{5}}{{l}}{{\emph{{{DS_LABEL[ds]}}}}} \\")
-        for m in ["FreshBoost", "LagBoost"]:
+        for m in ["FreshBoost", "LagBoost", "LagBoost-finite"]:
             cells = [_cell(_stat(lookup, ds, st, m)) for st in cols]
             lines.append(" & ".join([m] + cells) + r" \\")
-        diffs = [_paired(auc_map, ds, st, "LagBoost", "FreshBoost") for st in cols]
-        lines.append(" & ".join(["Difference (LagBoost minus FreshBoost)"]
+        diffs = [_paired(auc_map, ds, st, "LagBoost-finite", "FreshBoost") for st in cols]
+        lines.append(" & ".join(["LagBoost-finite minus FreshBoost"]
                                 + [_signed(d) for d in diffs]) + r" \\")
     return _table(
-        "Unseen observation delays (never used in training): test AUC of FreshBoost and LagBoost. "
-        "Difference on the seeds present for both. Superscript: seeds when not 10.",
+        "Test AUC at delays (in days) that are not among the training delays. LagBoost-finite is "
+        "trained without frozen snapshots, so it sees only the delays 0, 1, 7, 30 and 90. "
+        "Differences use the seeds present for both models. Superscript: seeds when not 10.",
         "tab:unseen", "lrrrr", lines)
 
 
@@ -805,7 +835,7 @@ def _ci_cell(row) -> str:
 def _p_cell(row) -> str:
     if row["status"] != "ok":
         return "--"
-    return f"{_p(row['delong_p'])} ({_p(row['holm_p'])})"
+    return _p(row["holm_p"])
 
 
 def _p(x) -> str:
@@ -826,7 +856,7 @@ def tests_tex(tests: pd.DataFrame) -> str:
         row_p = [(_p_cell(sub.loc[d]) if d in sub.index else "--") for d in cols]
         lines.append(" & ".join([f"LagBoost vs. {MODEL_LABEL[m]}"]
                                 + row_ci) + r" \\")
-        lines.append(" & ".join(["\\quad DeLong $p$ (Holm)"] + row_p) + r" \\")
+        lines.append(" & ".join(["\\quad adjusted $p$"] + row_p) + r" \\")
     lines.append(r"\midrule")
     lines.append(rf"\multicolumn{{5}}{{l}}{{\emph{{B: LagBoost vs. FreshBoost by regime}}}} \\")
     for st in SIX:
@@ -835,12 +865,13 @@ def tests_tex(tests: pd.DataFrame) -> str:
         row_ci = [(_ci_cell(sub.loc[d]) if d in sub.index else "--") for d in cols]
         row_p = [(_p_cell(sub.loc[d]) if d in sub.index else "--") for d in cols]
         lines.append(" & ".join([f"{lab}"] + row_ci) + r" \\")
-        lines.append(" & ".join(["\\quad DeLong $p$ (Holm)"] + row_p) + r" \\")
+        lines.append(" & ".join(["\\quad adjusted $p$"] + row_p) + r" \\")
     return _table(
         "Paired AUC comparisons on seed-averaged probabilities, full test set. $\\Delta$AUC is "
-        "the first model minus the second; the 95\\% CI is a cluster bootstrap over source nodes "
-        "(1000 draws, seed 0). p: two-sided DeLong, Holm-adjusted within the family in "
-        "parentheses. Family A covers every model at delay 0; the strongest five are shown.",
+        "the first model minus the second. Intervals (95\\%) and $p$-values come from a pigeonhole "
+        "bootstrap over source and target nodes (1000 draws); $p$ is Holm-adjusted within a family. "
+        "Family A comprises LagBoost against every other model of Table~\\ref{tab:fresh} on every "
+        "dataset; the strongest competitors are shown. Family B comprises all 24 rows shown.",
         "tab:tests", "lrrrr", lines).replace(r"\small", r"\footnotesize\setlength{\tabcolsep}{3pt}")
 
 

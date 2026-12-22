@@ -1,17 +1,22 @@
 """Tests for lsp.lag: visibility limits under label delay, causality, ties and the pipeline."""
 
 import argparse
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from lsp import lag
+from lsp.data import DATASETS
+from lsp.graph import build_from_df
 from lsp.lag import (GROUP_FEATURES, REGIMES, _check_limit, build_lag_features,
                      columns_without, featurize_limit, lag_feature_names, regime_limits,
                      run_dataset_seed)
-from lsp.run_stream import write_results
+from lsp.models.leskovec import LeskovecFeatures
+from lsp.run_stream import EMBED_DIM, featurise_setting, stream_split, write_results
 from lsp.splits import chronological_cuts
+from lsp.stem import embedding_interactions
 from lsp.stream import default_components, featurize
 
 DAY = 86400
@@ -288,3 +293,195 @@ def test_unseen_delays_are_evaluation_only():
         assert np.all(b <= a)
     assert not set(lag.UNSEEN_DAYS) & set(lag.REGIMES)
     assert len(lag.MIX_P) == len(lag.REGIMES)
+
+
+# ---------------------------------------------------------------------------
+# leskovec-live: features on the events visible to each query
+# ---------------------------------------------------------------------------
+
+def _live_stream():
+    df, n = make_stream(m=300, n_nodes=12, seed=3)  # small node set: repeated, flipped pairs
+    c1, _ = _cuts(df)
+    return df, n, c1
+
+
+@pytest.mark.parametrize("regime", ["delay0", "delay7", "delay30", "delayfrozen"])
+def test_live_features_equal_static_features_on_visible_graph(regime):
+    df, n, c1 = _live_stream()
+    T = df["time"].to_numpy()
+    lim = regime_limits(T, c1, regime)
+    rows = np.sort(np.random.default_rng(1).choice(len(T), size=80, replace=False))
+    F = lag.live_leskovec_features(df, n, lim, rows)
+    assert F.shape == (len(rows), 23)
+    repeated = flipped = 0
+    for k, i in enumerate(rows):
+        L = int(lim[i])
+        u, v = int(df["src"].iloc[i]), int(df["dst"].iloc[i])
+        prior = df.iloc[:L]
+        same = prior[(prior["src"] == u) & (prior["dst"] == v)]
+        if len(same):
+            repeated += 1
+            flipped += int(same["sign"].nunique() > 1)
+        ref = LeskovecFeatures(build_from_df(prior, n)).features(np.array([u]), np.array([v]))[0]
+        np.testing.assert_array_equal(F[k], ref, err_msg=f"{regime} row {i} limit {L}")
+    assert repeated >= 10 and flipped >= 3  # the check covers repeated and sign-changed pairs
+
+
+def test_live_features_ignore_hidden_events():
+    df, n, c1 = _live_stream()
+    T = df["time"].to_numpy()
+    rows = np.arange(len(T))
+    rng = np.random.default_rng(7)
+    for regime in ("delay7", "delayfrozen"):
+        lim = regime_limits(T, c1, regime)
+        F0 = lag.live_leskovec_features(df, n, lim, rows)
+        for i in (0, 40, c1 - 1, c1 + 3, len(T) - 1):
+            mod = df.copy()
+            hidden = [j for j in range(lim[i], len(T)) if j != i]
+            for j in hidden:  # rewrite the sign and the endpoints of every hidden event
+                mod.loc[mod.index[j], "sign"] = -int(df["sign"].iloc[j])
+                s = int(rng.integers(0, n))
+                d = int((s + rng.integers(1, n)) % n)
+                mod.loc[mod.index[j], "src"] = s
+                mod.loc[mod.index[j], "dst"] = d
+            F1 = lag.live_leskovec_features(mod, n, lim, rows)
+            np.testing.assert_array_equal(F1[i], F0[i], err_msg=f"{regime} row {i}")
+
+
+def test_live_features_reject_bad_limits():
+    df, n, c1 = _live_stream()
+    T = df["time"].to_numpy()
+    with pytest.raises(ValueError):
+        lag.live_leskovec_features(df, n, np.full(len(T), 5), np.arange(len(T)))  # sees itself
+    lim = regime_limits(T, c1, "delay7")
+    with pytest.raises(ValueError):
+        lag.live_leskovec_features(df, n, lim[::-1].copy(), np.arange(10))
+
+
+def test_live_refit_equals_refit_when_the_visible_graph_is_fixed():
+    """Under delayfrozen every query sees the training events only, so the live features are
+    the static ones and leskovec-live must equal leskovec-refit."""
+    df, n, c1 = _live_stream()
+    T = df["time"].to_numpy()
+    lim = regime_limits(T, c1, "delayfrozen")
+    P_refit = lag.refit_predictions(df, n, 0, c1, len(T), lim, T)
+    P_live = lag.live_refit_predictions(df, n, 0, c1, len(T), lim, T)
+    np.testing.assert_allclose(P_live, P_refit, rtol=0, atol=1e-12)
+
+
+def test_live_predictions_handle_constant_models():
+    df, n, c1 = _live_stream()
+    F = np.ones((4, 23))
+    assert np.all(lag._predict_live(lag._ConstRate(0.3), F) == 0.3)
+    empty = lag._visible_model(df, n, 0, 0)  # no visible event: constant rate
+    assert isinstance(empty, lag._ConstRate)
+    np.testing.assert_array_equal(lag._predict_live(empty, F), np.full(4, 0.5))
+    assert lag._predict_live(empty, np.zeros((0, 23))).shape == (0,)
+
+
+def test_leskovec_live_and_lagboost_d_run_end_to_end(tmp_path):
+    df, n = make_stream()
+    rows = run_dataset_seed("synth", df, n, 0, ["leskovec-live", "LagBoost-D"],
+                            ["delay0", "delay30", "delayfrozen"], _args(tmp_path),
+                            tmp_path / "o")
+    assert {r["model"] for r in rows} == {"leskovec-live", "LagBoost-D"}
+    assert all(np.isfinite(r["auc"]) for r in rows if r["subset"] == "all")
+    again = run_dataset_seed("synth", df, n, 0, ["LagBoost-D"], ["delay30"], _args(tmp_path),
+                             tmp_path / "o")
+    same = [r for r in rows if r["model"] == "LagBoost-D" and r["state"] == "delay30"]
+    assert _same(again, same)
+
+
+# ---------------------------------------------------------------------------
+# LagBoost-D: staleness column
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("regime,days", [("delay0", 0), ("delay1", 1), ("delay3", 3),
+                                         ("delay30", 30), ("delay180", 180)])
+def test_staleness_of_finite_delays_is_the_delay(regime, days):
+    df, _, c1 = _live_stream()
+    col = lag.staleness_column(df["time"].to_numpy(), c1, regime)
+    np.testing.assert_allclose(col, np.full(len(df), np.log1p(days)), rtol=0, atol=0)
+
+
+def test_staleness_of_frozen_snapshot_is_time_since_first_hidden_event():
+    df, _, c1 = _live_stream()
+    T = df["time"].to_numpy()
+    lim = regime_limits(T, c1, "delayfrozen")
+    col = lag.staleness_column(T, c1, "delayfrozen")
+    expected = []
+    for i in range(len(T)):
+        if lim[i] == len(T):
+            expected.append(0.0)
+        else:
+            expected.append(max(0, T[i] - T[lim[i]]) / lag.DAY)
+    np.testing.assert_allclose(col, np.log1p(np.asarray(expected)), rtol=0, atol=1e-12)
+    assert col.min() >= 0 and col.max() > 0
+    with pytest.raises(ValueError):
+        lag.staleness_column(T, c1, "delay2")
+
+
+# ---------------------------------------------------------------------------
+# STEM-N: inputs under a visibility limit
+# ---------------------------------------------------------------------------
+
+def test_stemn_inputs_at_delay0_equal_the_stream_engine_inputs():
+    df, n = make_stream()
+    c1, c2 = _cuts(df)
+    split = stream_split(df)
+    hp = {"tau_frac": 0.3, "eta_s": 0.1, "eta_x": 0.1}
+    X, _, E, _ = featurise_setting(df, n, hp, 0, split)
+    ref = np.hstack([X, embedding_interactions(E, EMBED_DIM)])
+    lim = regime_limits(df["time"].to_numpy(), c1, "delay0")
+    mine, _ = lag.build_stemn_inputs(df, n, c1, lim, 0.3, 0.1, 0.1, seed=0)
+    np.testing.assert_allclose(mine, ref, rtol=0, atol=1e-12)
+
+
+def test_stemn_inputs_do_not_use_hidden_events():
+    df, n = make_stream()
+    c1, _ = _cuts(df)
+    T = df["time"].to_numpy()
+    lim = regime_limits(T, c1, "delay30")
+    X0, _ = lag.build_stemn_inputs(df, n, c1, lim, 0.3, 0.1, 0.1, seed=0)
+    for e in (0, c1 - 1, c1, len(T) // 2):
+        X1, _ = lag.build_stemn_inputs(_flip(df, np.arange(lim[e], len(T))), n, c1, lim,
+                                       0.3, 0.1, 0.1, seed=0)
+        np.testing.assert_array_equal(X1[e], X0[e])
+
+
+def test_new_models_dev_mode_is_validation_only(tmp_path):
+    df, n = make_stream()
+    c1, c2 = _cuts(df)
+    rows = run_dataset_seed("synth", df, n, 0, ["STEM-N", "LagBoost-D", "leskovec-live"],
+                            ["delay0", "delayfrozen"], _args(tmp_path, dev=True), tmp_path / "o")
+    assert {r["model"] for r in rows} == {"STEM-N", "LagBoost-D", "leskovec-live"}
+    assert {r["subset"] for r in rows} == {"val"}
+    assert {r["n"] for r in rows} == {c2 - c1}
+
+
+def test_stemn_runs_under_regimes(tmp_path):
+    df, n = make_stream()
+    rows = run_dataset_seed("synth", df, n, 0, ["STEM-N"], ["delay0", "delay30", "delayfrozen"],
+                            _args(tmp_path), tmp_path / "o")
+    assert {r["state"] for r in rows if r["model"] == "STEM-N"} == {
+        "delay0", "delay30", "delayfrozen"}
+    assert all(np.isfinite(r["auc"]) for r in rows if r["subset"] == "all")
+
+
+@pytest.mark.skipif(not DATASETS["bitcoin-alpha"].cache_path().exists(),
+                    reason="bitcoin-alpha data not present")
+def test_stemn_delay0_matches_stored_stream_result(tmp_path):
+    """STEM-N at delay0 against results/stream (bitcoin-alpha, seed 0, stream state, all)."""
+    from lsp.data import load_dataset
+    root = Path(__file__).resolve().parents[1]
+    stored = pd.read_csv(root / "results" / "stream" / "results.csv")
+    ref = stored[(stored["dataset"] == "bitcoin-alpha") & (stored["model"] == "STEM-N")
+                 & (stored["seed"] == 0) & (stored["subset"] == "all")
+                 & (stored["state"] == "stream")]["auc"].item()
+    df, n = load_dataset("bitcoin-alpha")
+    rows = run_dataset_seed("bitcoin-alpha", df, n, 0, ["STEM-N"], ["delay0"],
+                            _args(tmp_path, bags=2,
+                                  stem_params_dir=str(root / "results" / "stream")),
+                            tmp_path / "o")
+    got = [r for r in rows if r["subset"] == "all"][0]["auc"]
+    assert abs(got - ref) < 1e-3, (got, ref)
