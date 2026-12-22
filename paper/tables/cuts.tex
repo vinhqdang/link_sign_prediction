@@ -1,7 +1,7 @@
 \begin{table}[t]
 \centering
 \footnotesize\setlength{\tabcolsep}{4pt}
-\caption{Other chronological cuts. Train gives the share of events used for training; the next 10\% are used for validation and the following 10\% for testing. Left: AUC at delay 0. Right: AUC of LagBoost minus AUC of FreshBoost by delay. Means over three seeds for LagBoost and FreshBoost.}
+\caption{Other chronological cuts. Train gives the share of events used for training; the next 10\% are used for validation and the following 10\% for testing. Left: AUC at delay 0. Right: AUC of LagBoost minus AUC of FreshBoost by delay. Means over three seeds for LagBoost and FreshBoost; one seed for CausalLR and CausalNN.}
 \label{tab:cuts}
 \begin{tabular}{llrrrrrrrrr}
 \toprule
@@ -23,6 +23,7 @@ Wiki-RfA & 50\% & 0.892 & 0.896 & 0.901 & $-0.001$ & $+0.003$ & $+0.012$ & $+0.0
 \midrule
 Reddit & 50\% & 0.759 & 0.760 & 0.774 & $-0.000$ & $+0.001$ & $+0.001$ & $+0.002$ & $+0.003$ & $+0.004$ \\
  & 60\% & 0.759 & 0.763 & 0.771 & $-0.000$ & $+0.000$ & $+0.000$ & $+0.000$ & $+0.001$ & $+0.002$ \\
+ & 80\% & 0.784 & 0.792 & 0.798 & $-0.001$ & $-0.000$ & $+0.000$ & $+0.001$ & $+0.002$ & $+0.002$ \\
 \bottomrule
 \end{tabular}
 \end{table}

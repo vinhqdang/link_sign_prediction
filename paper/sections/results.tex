@@ -48,7 +48,7 @@ Table~\ref{tab:unseen} evaluates delays of 3, 14, 60 and 180 days, which are not
 \input{tables/unseen}
 
 \subsection{Sensitivity to the test period}
-Table~\ref{tab:cuts} repeats the comparison on three other chronological cuts with the configuration unchanged. \lag{} has a higher AUC than \fresh{} in \cutsPos{} of the \cutsAll{} cells with delays from 1 to 90 days; the exceptions are three small losses for Bitcoin-Alpha at the 60\% cut. At delay 0 the two differ by at most \cutsZeroMax. The advantage over the best of CausalLR and CausalNN at delay 0 is between \cutsLeadMin{} and \cutsLeadMax{} in all \cutsN{} cuts. The pattern is thus stable across periods of these networks, with the exception of Bitcoin-Alpha at the 60\% cut. As stated in Section~\ref{sec:setup}, these periods overlap the development data or the main test part. Independent evidence has to come from other networks.
+Table~\ref{tab:cuts} repeats the comparison on three other chronological cuts with the configuration unchanged. \lag{} has a higher AUC than \fresh{} in \cutsPos{} of the \cutsAll{} cells with delays from 1 to 90 days; the exceptions are three small losses for Bitcoin-Alpha at the 60\% cut and one below 0.001 for Reddit at the 80\% cut. At delay 0 the two differ by at most \cutsZeroMax. The advantage over the best of CausalLR and CausalNN at delay 0 is between \cutsLeadMin{} and \cutsLeadMax{} in all \cutsN{} cuts. The pattern is thus stable across periods of these networks, with the exception of Bitcoin-Alpha at the 60\% cut. As stated in Section~\ref{sec:setup}, these periods overlap the development data or the main test part. Independent evidence has to come from other networks.
 
 \input{tables/cuts}
 
