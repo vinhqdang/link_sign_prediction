@@ -1,7 +1,7 @@
 \begin{table}[t]
 \centering
 \footnotesize\setlength{\tabcolsep}{3pt}
-\caption{Paired AUC comparisons on seed-averaged probabilities, full test set. $\Delta$AUC is the first model minus the second. Intervals (95\%) and $p$-values come from a pigeonhole bootstrap over source and target nodes (1000 draws); $p$ is Holm-adjusted within a family. Family A comprises LagBoost against every other model of Table~\ref{tab:fresh} on every dataset; the strongest competitors are shown. Family B comprises all 24 rows shown.}
+\caption{Paired AUC comparisons on seed-averaged probabilities, full test set. $\Delta$AUC is the first model minus the second. Intervals (95\%) and $p$-values come from a pigeonhole bootstrap over source and target nodes (1000 draws); $p$ is Holm-adjusted within a family. Family A comprises LagBoost against every other model of Table~\ref{tab:fresh} on every dataset; the strongest competitors are shown. Family B comprises the 24 comparisons shown.}
 \label{tab:tests}
 \begin{tabular}{lrrrr}
 \toprule
@@ -9,31 +9,33 @@ Comparison & Alpha & OTC & Wiki & Reddit \\
 \midrule
 \multicolumn{5}{l}{\emph{A: LagBoost vs. strongest other models, delay 0}} \\
 LagBoost vs. TGN (batch memory) & $+0.058$ [$+0.030$, $+0.096$] & $+0.026$ [$+0.013$, $+0.042$] & $+0.017$ [$+0.013$, $+0.021$] & $+0.025$ [$+0.013$, $+0.037$] \\
-\quad adjusted $p$ & 0.010 & 0.008 & $<$0.001 & $<$0.001 \\
-LagBoost vs. TGN (timely memory) & $+0.045$ [$+0.017$, $+0.080$] & -- & -- & -- \\
-\quad adjusted $p$ & 0.047 & -- & -- & -- \\
+\quad adjusted $p$ & 0.011 & 0.009 & $<$0.001 & 0.001 \\
+LagBoost vs. TGN (timely memory) & $+0.045$ [$+0.017$, $+0.080$] & $+0.028$ [$+0.015$, $+0.044$] & -- & -- \\
+\quad adjusted $p$ & 0.050 & 0.004 & -- & -- \\
 LagBoost vs. DyGFormer & $+0.052$ [$+0.024$, $+0.101$] & $+0.032$ [$+0.017$, $+0.049$] & $+0.023$ [$+0.018$, $+0.030$] & $+0.026$ [$+0.018$, $+0.036$] \\
-\quad adjusted $p$ & 0.097 & 0.002 & $<$0.001 & $<$0.001 \\
-LagBoost vs. SignDyG (reimpl.) & $+0.053$ [$+0.026$, $+0.085$] & $+0.025$ [$+0.011$, $+0.042$] & $+0.023$ [$+0.017$, $+0.028$] & $+0.017$ [$+0.010$, $+0.027$] \\
-\quad adjusted $p$ & 0.008 & 0.017 & $<$0.001 & $<$0.001 \\
-LagBoost vs. CausalLR & $+0.013$ [$-0.010$, $+0.040$] & $+0.023$ [$+0.011$, $+0.036$] & $+0.009$ [$+0.006$, $+0.012$] & $+0.014$ [$+0.007$, $+0.021$] \\
-\quad adjusted $p$ & 1.000 & 0.009 & $<$0.001 & 0.002 \\
-LagBoost vs. CausalNN & $+0.012$ [$-0.009$, $+0.042$] & $+0.021$ [$+0.010$, $+0.034$] & $+0.003$ [$-0.000$, $+0.006$] & $+0.005$ [$+0.000$, $+0.010$] \\
-\quad adjusted $p$ & 1.000 & 0.016 & 0.424 & 0.567 \\
+\quad adjusted $p$ & 0.105 & 0.002 & $<$0.001 & $<$0.001 \\
+LagBoost vs. SignDyG (reimpl.) & $+0.053$ [$+0.026$, $+0.085$] & $+0.025$ [$+0.011$, $+0.042$] & $+0.023$ [$+0.017$, $+0.028$] & $+0.017$ [$+0.010$, $+0.026$] \\
+\quad adjusted $p$ & 0.009 & 0.018 & $<$0.001 & 0.001 \\
+LagBoost vs. SignDyG (reimpl., no class weight) & $+0.046$ [$+0.018$, $+0.090$] & -- & -- & -- \\
+\quad adjusted $p$ & 0.142 & -- & -- & -- \\
+LagBoost vs. CausalLR & $+0.013$ [$-0.010$, $+0.040$] & $+0.023$ [$+0.011$, $+0.036$] & $+0.009$ [$+0.006$, $+0.012$] & $+0.013$ [$+0.007$, $+0.021$] \\
+\quad adjusted $p$ & 1.000 & 0.010 & $<$0.001 & 0.003 \\
+LagBoost vs. CausalNN & $+0.012$ [$-0.009$, $+0.042$] & $+0.021$ [$+0.010$, $+0.034$] & $+0.003$ [$-0.000$, $+0.006$] & $+0.005$ [$-0.000$, $+0.010$] \\
+\quad adjusted $p$ & 1.000 & 0.018 & 0.424 & 0.636 \\
 \midrule
 \multicolumn{5}{l}{\emph{B: LagBoost vs. FreshBoost by regime}} \\
-delay 0 & $+0.005$ [$-0.000$, $+0.013$] & $+0.001$ [$-0.004$, $+0.006$] & $-0.000$ [$-0.001$, $+0.001$] & $-0.000$ [$-0.001$, $+0.001$] \\
+delay 0 & $+0.005$ [$-0.000$, $+0.013$] & $+0.001$ [$-0.004$, $+0.006$] & $-0.000$ [$-0.001$, $+0.001$] & $-0.000$ [$-0.002$, $+0.001$] \\
 \quad adjusted $p$ & 1.000 & 1.000 & 1.000 & 1.000 \\
 delay 1 & $+0.005$ [$-0.002$, $+0.015$] & $+0.016$ [$+0.006$, $+0.031$] & $+0.009$ [$+0.003$, $+0.016$] & $+0.001$ [$-0.000$, $+0.002$] \\
 \quad adjusted $p$ & 1.000 & 0.201 & 0.114 & 1.000 \\
-delay 7 & $+0.013$ [$+0.001$, $+0.034$] & $+0.032$ [$+0.014$, $+0.056$] & $+0.029$ [$+0.015$, $+0.044$] & $+0.001$ [$-0.000$, $+0.002$] \\
+delay 7 & $+0.013$ [$+0.001$, $+0.034$] & $+0.032$ [$+0.014$, $+0.056$] & $+0.029$ [$+0.015$, $+0.044$] & $+0.001$ [$-0.001$, $+0.002$] \\
 \quad adjusted $p$ & 1.000 & 0.060 & 0.002 & 1.000 \\
 delay 30 & $+0.033$ [$+0.011$, $+0.061$] & $+0.054$ [$+0.027$, $+0.087$] & $+0.029$ [$+0.013$, $+0.045$] & $+0.001$ [$-0.001$, $+0.003$] \\
 \quad adjusted $p$ & 0.137 & 0.011 & 0.010 & 1.000 \\
-delay 90 & $+0.037$ [$+0.011$, $+0.069$] & $+0.099$ [$+0.061$, $+0.143$] & $+0.031$ [$+0.013$, $+0.049$] & $+0.002$ [$-0.001$, $+0.004$] \\
+delay 90 & $+0.037$ [$+0.011$, $+0.069$] & $+0.099$ [$+0.061$, $+0.143$] & $+0.031$ [$+0.013$, $+0.049$] & $+0.001$ [$-0.001$, $+0.004$] \\
 \quad adjusted $p$ & 0.174 & $<$0.001 & 0.016 & 1.000 \\
-frozen & $-0.015$ [$-0.040$, $+0.011$] & $+0.056$ [$-0.004$, $+0.115$] & $+0.043$ [$-0.002$, $+0.094$] & $+0.004$ [$+0.000$, $+0.007$] \\
-\quad adjusted $p$ & 1.000 & 0.823 & 0.957 & 0.340 \\
+frozen & $-0.015$ [$-0.040$, $+0.011$] & $+0.056$ [$-0.004$, $+0.115$] & $+0.043$ [$-0.002$, $+0.094$] & $+0.003$ [$+0.000$, $+0.006$] \\
+\quad adjusted $p$ & 1.000 & 0.823 & 0.957 & 0.467 \\
 \bottomrule
 \end{tabular}
 \end{table}

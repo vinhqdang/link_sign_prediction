@@ -31,6 +31,12 @@ def main():
     t = pd.read_csv(R / "tests.csv")
     for r in t[(t.family == "A") & (t.model_b == "SignDyG-reimpl")].itertuples():
         out.append(f"\\newcommand{{\\diffASignDyG{DS[r.dataset]}}}{{{r.diff:.3f}}}")
+    for r in t[(t.family == "C") & t["diff"].notna()].itertuples():
+        k = DS[r.dataset] + RG[r.state]
+        out += [f"\\newcommand{{\\dygDiff{k}}}{{${r.diff:+.3f}$}}",
+                f"\\newcommand{{\\dygCI{k}}}{{[${r.ci_lo:+.3f}$, ${r.ci_hi:+.3f}$]}}"]
+        print("C", r.dataset, r.state, r.n_seeds_a, r.n_seeds_b, round(r.diff, 4), round(r.ci_lo, 4),
+              round(r.ci_hi, 4), round(r.holm_p, 4))
     r = t[(t.family == "A") & (t.model_b == "DyGFormer") & (t.dataset == "bitcoin-alpha")].iloc[0]
     out.append(f"\\newcommand{{\\pADyGFormerAlpha}}{{adjusted $p={r.holm_p:.3f}$}}")
     # range of the lead over the neural models at delay 0 (timely TGN where it was run)
@@ -38,7 +44,8 @@ def main():
     rows = []
     for ds in DS:
         tgn = "TGN-timely" if (ds, "TGN-timely") in a.index else "TGN"
-        rows += [a.loc[(ds, m)] for m in (tgn, "DyGFormer", "SignDyG-reimpl")]
+        rows += [a.loc[(ds, m)] for m in (tgn, "DyGFormer", "SignDyG-reimpl",
+                                         "SignDyG-reimpl-noPW") if (ds, m) in a.index]
     out += [f"\\newcommand{{\\leadNeuralMin}}{{{min(r['diff'] for r in rows):.3f}}}",
             f"\\newcommand{{\\leadNeuralMax}}{{{max(r['diff'] for r in rows):.3f}}}"]
     print("neural comparisons:", len(rows), "CI excludes zero:", sum(r.ci_lo > 0 for r in rows),
