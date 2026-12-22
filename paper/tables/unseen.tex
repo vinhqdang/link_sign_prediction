@@ -1,0 +1,31 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Unseen label delays (never used in training): test AUC of FreshBoost and LagBoost. Difference on the seeds present for both. Superscript: seeds when not 10.}
+\label{tab:unseen}
+\begin{tabular}{lrrrr}
+\toprule
+Model & 3 & 14 & 60 & 180 \\
+\midrule
+\multicolumn{5}{l}{\emph{Alpha}} \\
+FreshBoost & 0.854{\scriptsize\,$\pm$\,0.001}$^{5}$ & 0.810{\scriptsize\,$\pm$\,0.001}$^{5}$ & 0.726{\scriptsize\,$\pm$\,0.002}$^{5}$ & 0.600{\scriptsize\,$\pm$\,0.005}$^{5}$ \\
+LagBoost & 0.861{\scriptsize\,$\pm$\,0.001}$^{5}$ & 0.826{\scriptsize\,$\pm$\,0.001}$^{5}$ & 0.765{\scriptsize\,$\pm$\,0.004}$^{5}$ & 0.653{\scriptsize\,$\pm$\,0.007}$^{5}$ \\
+Difference (LagBoost minus FreshBoost) & $+0.007$$^{5}$ & $+0.016$$^{5}$ & $+0.039$$^{5}$ & $+0.052$$^{5}$ \\
+\midrule
+\multicolumn{5}{l}{\emph{OTC}} \\
+FreshBoost & -- & -- & -- & -- \\
+LagBoost & -- & -- & -- & -- \\
+Difference (LagBoost minus FreshBoost) & -- & -- & -- & -- \\
+\midrule
+\multicolumn{5}{l}{\emph{Wiki}} \\
+FreshBoost & -- & -- & -- & -- \\
+LagBoost & -- & -- & -- & -- \\
+Difference (LagBoost minus FreshBoost) & -- & -- & -- & -- \\
+\midrule
+\multicolumn{5}{l}{\emph{Reddit}} \\
+FreshBoost & -- & -- & -- & -- \\
+LagBoost & 0.788$^{1}$ & 0.785$^{1}$ & 0.780$^{1}$ & 0.751$^{1}$ \\
+Difference (LagBoost minus FreshBoost) & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}

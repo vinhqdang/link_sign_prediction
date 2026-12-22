@@ -1,0 +1,43 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Feature-group ablation of LagBoost: AUC of LagBoost minus AUC of the model with one group removed, on the seeds present for both (positive: the group helps). Superscript: seeds in common when not 10. Mean is the average of the three regimes.}
+\label{tab:ablation}
+\begin{tabular}{lrrrr}
+\toprule
+LagBoost minus & 0 & 7 & frozen & Mean \\
+\midrule
+\multicolumn{5}{l}{\emph{Alpha}} \\
+LagBoost-nocounters & $+0.016$$^{2}$ & $+0.004$$^{2}$ & $-0.046$$^{2}$ & $-0.009$$^{2}$ \\
+LagBoost-nopair & $+0.002$$^{2}$ & $+0.003$$^{2}$ & $-0.002$$^{2}$ & $+0.001$$^{2}$ \\
+LagBoost-notriads & $+0.001$$^{2}$ & $+0.005$$^{2}$ & $+0.010$$^{2}$ & $+0.005$$^{2}$ \\
+LagBoost-nostatus & $+0.003$$^{2}$ & $+0.002$$^{2}$ & $+0.017$$^{2}$ & $+0.007$$^{2}$ \\
+LagBoost-nospring & $+0.004$$^{2}$ & $+0.005$$^{2}$ & $-0.007$$^{2}$ & $+0.001$$^{2}$ \\
+LagBoost-nogaps & $-0.000$$^{2}$ & $+0.002$$^{2}$ & $-0.006$$^{2}$ & $-0.001$$^{2}$ \\
+\midrule
+\multicolumn{5}{l}{\emph{OTC}} \\
+LagBoost-nocounters & -- & -- & -- & -- \\
+LagBoost-nopair & -- & -- & -- & -- \\
+LagBoost-notriads & -- & -- & -- & -- \\
+LagBoost-nostatus & -- & -- & -- & -- \\
+LagBoost-nospring & -- & -- & -- & -- \\
+LagBoost-nogaps & -- & -- & -- & -- \\
+\midrule
+\multicolumn{5}{l}{\emph{Wiki}} \\
+LagBoost-nocounters & -- & -- & -- & -- \\
+LagBoost-nopair & -- & -- & -- & -- \\
+LagBoost-notriads & -- & -- & -- & -- \\
+LagBoost-nostatus & -- & -- & -- & -- \\
+LagBoost-nospring & -- & -- & -- & -- \\
+LagBoost-nogaps & -- & -- & -- & -- \\
+\midrule
+\multicolumn{5}{l}{\emph{Reddit}} \\
+LagBoost-nocounters & -- & -- & -- & -- \\
+LagBoost-nopair & -- & -- & -- & -- \\
+LagBoost-notriads & -- & -- & -- & -- \\
+LagBoost-nostatus & -- & -- & -- & -- \\
+LagBoost-nospring & -- & -- & -- & -- \\
+LagBoost-nogaps & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}

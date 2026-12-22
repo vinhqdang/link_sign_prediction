@@ -1,0 +1,39 @@
+\section{\lag}\label{sec:method}
+
+\lag{} has two parts: causal signed features that can be computed for any observation delay, and a boosted tree ensemble trained on randomly delayed copies of those features.
+
+\subsection{Causal signed features}
+The state is updated by one pass over the stream. To compute the features of a query at time $t$ under delay $d$, exactly the events in $\mathcal{H}_d(t)$ are applied to the state. An item last updated at $t_e$ is weighted by $\exp(-(t-t_e)/\tau)$. Five blocks are read from the state.
+
+\begin{description}
+\item[Counters (12).] Decayed numbers of positive and negative ratings given and received by $u$ and by $v$ (log-transformed), the smoothed share of positive ratings given by $u$ and received by $v$, and centred versions of the two shares.
+\item[Pair (7).] Whether $u$ rated $v$ before, the last sign, the decayed sign balance and the time since; the first three also for the reverse pair.
+\item[Triads (21).] For each common neighbour, one of four direction patterns and four sign combinations, giving 16 decayed counts, plus four balance contrasts and their sum~\cite{leskovec2010predicting,cartwright1956structural}. When both endpoints have more than 5{,}000 neighbours, 5{,}000 are sampled.
+\item[Status (1).] The gap $s_v-s_u$ of a scalar potential updated online so that a positive rating pulls the gap towards $+1$ and a negative one towards $-1$, an online form of SpringRank~\cite{debacco2018physical} for signed edges.
+\item[Spring (2).] A distance between 16-dimensional node positions. A positive rating pulls the pair towards distance 0.5; a negative rating pushes it apart up to distance 2.
+\end{description}
+
+The blocks are computed at three time scales: $\tau$ equal to one day, $\tau$ equal to 5\% of the training span, and no decay. Five \emph{gap} features give the logarithm of the time since the last visible rating given by $u$, received by $v$, received by $u$ and given by $v$, and since the last visible event anywhere. The last of these reveals the delay up to the spacing of events, which is the condition of Proposition~\ref{prop:mix}. In total there are $3\times43+5=134$ features. Node identifiers are not used, so new nodes need no special treatment.
+
+\subsection{Delay-randomised training}
+Let $\mathcal{D}=\{0,1,7,30,90\text{ days},\text{frozen}\}$. Features of all training events are computed once under each regime. For the frozen regime inside the training period, histories stop at one of five points (the start and 20, 40, 60 and 80\% of the training events), namely the latest one before the event. Each ensemble member then draws, for every training event independently, one regime with probability 0.5 for delay 0 and 0.1 for each of the others, and fits gradient boosted trees~\cite{ke2017lightgbm} to the features of the drawn regimes (Algorithm~\ref{alg:lag}). The prediction is the logistic function of the mean raw score of $B=8$ members. \fresh{} is the same model with probability 1 on delay 0.
+
+\begin{algorithm}[t]
+\caption{Delay-randomised training}\label{alg:lag}
+\begin{algorithmic}[1]
+\Require training events $e_1,\dots,e_n$ with labels $y_1,\dots,y_n$; regimes $\mathcal{D}$; probabilities $\pi$; members $B$
+\For{$d\in\mathcal{D}$}
+  \State $Z^{(d)}_i\gets$ features of $(u_i,v_i,t_i)$ from the history visible under $d$, for $i=1,\dots,n$
+\EndFor
+\For{$b=1,\dots,B$}
+  \State draw $D_i\sim\pi$ independently for $i=1,\dots,n$
+  \State $g_b\gets$ boosted trees fitted to $\{(Z^{(D_i)}_i,y_i)\}_{i=1}^n$
+\EndFor
+\State \Return $x\mapsto \sigma\bigl(\tfrac1B\sum_b g_b(x)\bigr)$
+\end{algorithmic}
+\end{algorithm}
+
+Only the training step depends on the delay. At prediction time the model takes the features that are available and needs no information about the regime. One pass per regime costs time linear in the number of events apart from the triad block, and trees are fitted once.
+
+\subsection{The same recipe for a neural model}\label{sec:dygdelay}
+The training scheme is not tied to trees. We apply it to DyGFormer~\cite{yu2023dygformer}, which encodes the recent neighbours of both endpoints together with the elapsed times. In each epoch every training event draws a regime from $\pi$, and its neighbour sequences are cut at the corresponding time. The query time given to the time encoder stays the true one, so the elapsed times show the delay. The checkpoint is chosen by the mean validation AUC over $\mathcal{D}$. We call this model DyGFormer-delay.

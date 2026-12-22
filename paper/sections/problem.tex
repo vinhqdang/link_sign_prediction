@@ -1,0 +1,35 @@
+\section{Observation delay}\label{sec:problem}
+
+\subsection{Setting}
+A dynamic signed directed network is a sequence of events $e_i=(u_i,v_i,y_i,t_i)$ ordered by time, where $u_i$ rates $v_i$ with sign $y_i\in\{-1,+1\}$. A query $(u,v,t)$ asks for the sign of the event from $u$ to $v$ at time $t$, given that the event occurs.
+
+A predictor in use rarely has the complete record up to $t$. Events are logged, moderated and aggregated before they reach the feature store, and embeddings are refreshed in batches. We describe this with an \emph{observation delay} $d\ge 0$. At time $t$ the predictor sees
+\begin{equation}
+  \mathcal{H}_d(t)=\{\,e_i : t_i+d<t\,\}.
+\end{equation}
+Events at the query's own timestamp are never visible, also when $d=0$. All of the content of a hidden event is hidden: its endpoints, its time and its sign. We also use a \emph{frozen} regime, in which $\mathcal{H}$ stops at the end of the training period and is never updated. In the frozen regime the effective delay grows as the query moves away from the training period.
+
+\subsection{Two costs of delay}\label{sec:theory}
+Fix a proper loss $\ell$, here the logarithmic loss, and let $X_d$ denote the visible history together with the query. For a predictor $f$ let $R_d(f)=\E\,\ell(f(X_d),Y)$, and let $R_d^*=\min_f R_d(f)$ over all measurable predictors of $X_d$. The minimiser is the conditional distribution $p_d^*(\cdot\mid X_d)$. The first statement is standard; we give it to fix terms.
+
+\begin{proposition}[Delay cannot help an optimal predictor]\label{prop:mono}
+If $d\le d'$ then $R_d^*\le R_{d'}^*$. For the logarithmic loss, $R_{d'}^*-R_d^*=I(Y;X_d\mid X_{d'})$.
+\end{proposition}
+\begin{proof}
+Every event visible at delay $d'$ is visible at delay $d$ and carries its timestamp, so $X_{d'}$ is a function of $X_d$. Any predictor of $X_{d'}$ is therefore also a predictor of $X_d$. For the logarithmic loss $R_d^*=H(Y\mid X_d)$, and $H(Y\mid X_{d'})-H(Y\mid X_d)=I(Y;X_d\mid X_{d'})$ because $X_{d'}$ is a function of $X_d$.
+\end{proof}
+
+Let $f_0$ be a predictor trained with fresh histories and used at delay $d$. Its excess risk splits exactly:
+\begin{equation}\label{eq:decomp}
+R_d(f_0)-R_0^*=\underbrace{R_d^*-R_0^*}_{\text{information loss}}+\underbrace{\E\,\mathrm{KL}\bigl(p_d^*(\cdot\mid X_d)\,\|\,f_0(X_d)\bigr)}_{\text{mismatch}} .
+\end{equation}
+No training procedure can recover the first term. The second term is caused by $f_0$ and can be reduced: a count of ten recent ratings means one thing when the last minute is included and another when the last month is missing.
+
+\begin{proposition}[Mixing delays costs nothing in the population]\label{prop:mix}
+Let the training delay $D$ be drawn from a distribution $\pi$ with finite support $\mathcal{D}$, independently of the stream, and let $f$ observe $(X_D,D)$. The minimiser of $\sum_{d\in\mathcal{D}}\pi_d R_d(f(\cdot,d))$ satisfies $f(\cdot,d)=p_d^*$ for every $d$ with $\pi_d>0$. If $f$ observes $X_D$ only, the minimal mixture risk is larger by exactly $I(Y;D\mid X_D)$.
+\end{proposition}
+\begin{proof}
+With $D$ as input the sum separates over $d$, and each term is minimised by $p_d^*$. Without it the minimal risk is $H(Y\mid X_D)$ instead of $H(Y\mid X_D,D)$, and the difference is $I(Y;D\mid X_D)$.
+\end{proof}
+
+Proposition~\ref{prop:mix} says that one model can be optimal at every delay in the support, delay 0 included, provided the input reveals how stale the history is. This is a statement about the population. With finite data and a restricted learner, mixing can cost accuracy at a given delay, or gain some by acting as augmentation, so we measure both directions in Section~\ref{sec:results}.

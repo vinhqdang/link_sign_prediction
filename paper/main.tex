@@ -1,0 +1,31 @@
+\documentclass[manuscript,screen,nonacm]{acmart}
+\usepackage{booktabs,multirow,graphicx,amsmath,amsthm,algorithm,algpseudocode,microtype}
+\setcopyright{none}\settopmatter{printacmref=false}
+\newcommand{\lag}{\textsc{LagBoost}}
+\newcommand{\fresh}{\textsc{FreshBoost}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\ind}{\mathbf{1}}
+\newtheorem{proposition}{Proposition}
+\input{numbers}
+\begin{document}
+\title{Predicting Trust from Stale Evidence: Observation Delay in Dynamic Signed Networks}
+\author{Quang-Vinh Dang}
+\orcid{0000-0002-3877-8024}
+\email{vinh.dq4@buv.edu.vn}
+\affiliation{\institution{British University Vietnam}\city{Hung Yen}\country{Vietnam}}
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+\keywords{signed networks, link sign prediction, temporal graphs, observation delay, distribution shift, evaluation}
+\maketitle
+\input{sections/intro}
+\input{sections/related}
+\input{sections/problem}
+\input{sections/method}
+\input{sections/setup}
+\input{sections/results}
+\input{sections/discussion}
+\input{sections/end}
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+\end{document}

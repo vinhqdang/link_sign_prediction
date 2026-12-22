@@ -1,0 +1,21 @@
+\section{Experimental setup}\label{sec:setup}
+
+\paragraph{Data.}
+We use four public networks (Table~\ref{tab:data}). Bitcoin-Alpha and Bitcoin-OTC contain trust ratings between traders~\cite{kumar2016edge}. Wiki-RfA contains votes in Wikipedia adminship elections~\cite{west2014exploiting}. Reddit contains hyperlinks between communities, labelled by the sentiment of the linking post~\cite{kumar2018community}. The rating magnitude in the Bitcoin data is nearly a transform of the label and is not used by any model.
+
+\paragraph{Splits.}
+Events are sorted by time and divided 70/15/15 into training, validation and test parts, with cuts moved to timestamp boundaries. A query at delay $d$ sees all events, of any part, that satisfy $t_i+d<t$. Model parameters are fitted on the training part only. The six regimes are $d\in\{0,1,7,30,90\}$ days and frozen; delays of 3, 14, 60 and 180 days are used only to test delays absent from training.
+
+\paragraph{Development.}
+All choices about \lag{} were made on the first 85\% of each stream with two rolling folds: train on the first 55\% and evaluate on the next 15\%, and train on 70\% and evaluate on the next 15\%. The configuration was then fixed and committed to the public repository before any test metric of this model family was computed. Test results of the baselines were known to us at that time.
+
+\paragraph{Baselines.}
+\emph{Published models.} We ran the authors' code of SEMBA~\cite{sharma2023semba}, PolarDSN~\cite{kim2024polardsn} and IDP-DSN~\cite{hou2026idpdsn}. The code of SignDyG~\cite{wu2027signdyg} was not available to us, so we implemented it from the paper and mark it \emph{reimpl.}; we also quote its published AUC on the two Bitcoin datasets, where the split matches ours. \emph{General temporal models.} TGN~\cite{rossi2020tgn} and DyGFormer~\cite{yu2023dygformer} receive past signs as edge features and use a sign classification head. \emph{Feature models.} The degree and triad model of Leskovec et al.~\cite{leskovec2010predicting}, once fitted statically and once refitted along the stream (20 refits over validation and test); logistic regression on our causal features at one time scale (CausalLR); and the sum of the smoothed positive rates of $u$ and $v$ (OptRep). IDP-DSN was designed for a three-class task, and we evaluate it only on the binary sign of existing edges. The other published dynamic signed models are run at delay 0 only, because their code couples training, memory and evaluation.
+
+\paragraph{Models under delay.}
+TGN, DyGFormer, OptRep and CausalLR are trained with fresh histories and evaluated under each regime. For TGN, memory is rebuilt from the visible events before each batch. \lag-matched trains one ensemble per regime on histories with that same delay, with the same number of trees and members as \lag. \lag-uniform uses equal probabilities for the six regimes. LagLogit and FreshLogit replace the trees by logistic regression.
+
+\paragraph{Metrics and tests.}
+The main metric is the area under the ROC curve (AUC). We also report macro-F1 with a threshold chosen on validation data, the F1 of the negative class, average precision with negatives as the target class, and the logarithmic loss. Means are over ten seeds for our models and over the number of seeds stated in the tables for the others. Paired differences of AUC are tested with DeLong's test~\cite{delong1988comparing,sun2014fast} on seed-averaged predictions, with Holm's correction~\cite{holm1979simple} within each family of comparisons. DeLong's test treats test events as independent, and events that share a node are not, so its $p$-values are likely to be optimistic. We therefore add confidence intervals from a bootstrap that resamples source nodes.
+
+\input{tables/data}
