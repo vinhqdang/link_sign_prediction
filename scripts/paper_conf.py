@@ -110,6 +110,13 @@ def confirmation(dirs):
     L[-1] = r"\bottomrule"
     L += [r"\end{tabular}", r"\end{table}"]
     (ROOT / "paper/tables/conf.tex").write_text("\n".join(L) + "\n")
+    fb = T[(T.model_b == "FreshBoost") & (T.state != "delayfrozen")]
+    mac.append(rf"\newcommand{{\confGainMax}}{{{fb['diff'].max():.3f}}}")
+    for ds, _, short in NETS:
+        if ds in set(res["dataset"]):
+            a = stat["mean"]
+            drop = a[ds, "delay0", "FreshBoost"] - a[ds, "delay90", "FreshBoost"]
+            mac.append(rf"\newcommand{{\confDrop{short}}}{{{drop:.3f}}}")
     (ROOT / "paper/numbers_conf.tex").write_text("\n".join(mac) + "\n")
     print(stat["mean"].unstack("state").round(4).to_string())
     print(T.round(4).to_string())

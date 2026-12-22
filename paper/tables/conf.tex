@@ -1,27 +1,27 @@
 \begin{table}[t]\centering\footnotesize\setlength{\tabcolsep}{4pt}
-\caption{Networks not used in development. Test AUC by observation delay, mean over three seeds (one for the degree and triad model). The last rows give the difference on seed-averaged predictions with 95\% intervals and $p$-values adjusted by Holm's method over the 9 comparisons made on these networks. Bold: best in each column.}\label{tab:conf}
+\caption{Networks not used in development. Test AUC by observation delay, mean over three seeds (one for the degree and triad model). The last rows give the difference on seed-averaged predictions with 95\% intervals and $p$-values adjusted by Holm's method over the 18 comparisons made on these networks. Bold: best in each column.}\label{tab:conf}
 \begin{tabular}{lrrrrrr}\toprule
  & \multicolumn{6}{c}{Observation delay (days)}\\\cmidrule(l){2-7}
 Model & 0 & 1 & 7 & 30 & 90 & frozen\\\midrule
 \multicolumn{7}{l}{\emph{Epinions}}\\
 Degree+triad LR & 0.939 & 0.933 & 0.913 & 0.873 & 0.833 & \textbf{0.766}\\
-CausalLR & 0.954 & 0.946 & 0.924 & 0.876 & 0.835 & 0.753\\
-CausalNN & 0.955 & 0.947 & 0.924 & 0.876 & 0.829 & 0.746\\
-FreshBoost & 0.958 & \textbf{0.951} & 0.932 & \textbf{0.885} & 0.835 & 0.749\\
-LagBoost & \textbf{0.959} & \textbf{0.951} & \textbf{0.933} & \textbf{0.885} & \textbf{0.837} & 0.758\\
+CausalLR & 0.954 & 0.946 & 0.925 & 0.875 & 0.833 & 0.750\\
+CausalNN & 0.955 & 0.947 & 0.928 & 0.876 & 0.827 & 0.742\\
+FreshBoost & 0.958 & \textbf{0.951} & 0.932 & 0.885 & 0.835 & 0.749\\
+LagBoost & \textbf{0.959} & \textbf{0.951} & \textbf{0.933} & \textbf{0.886} & \textbf{0.837} & 0.759\\
 LagBoost $-$ FreshBoost & $+0.001$ & $+0.001$ & $+0.001$ & $+0.000$ & $+0.002$ & $+0.008$\\
-\quad 95\% interval & \scriptsize[$-0.000$, $+0.001$] & \scriptsize[$-0.000$, $+0.001$] & \scriptsize[$-0.000$, $+0.003$] & \scriptsize[$-0.004$, $+0.005$] & \scriptsize[$-0.006$, $+0.009$] & \scriptsize[$+0.003$, $+0.014$]\\
-\quad adjusted $p$ & 0.477 & 0.593 & 0.477 & 1.000 & 1.000 & 0.030\\
+\quad 95\% interval & \scriptsize[$-0.000$, $+0.001$] & \scriptsize[$-0.000$, $+0.001$] & \scriptsize[$-0.000$, $+0.003$] & \scriptsize[$-0.004$, $+0.006$] & \scriptsize[$-0.006$, $+0.010$] & \scriptsize[$+0.003$, $+0.015$]\\
+\quad adjusted $p$ & 0.656 & 0.807 & 0.656 & 1.000 & 1.000 & 0.082\\
 \midrule
 \multicolumn{7}{l}{\emph{Reddit titles}}\\
-Degree+triad LR & -- & -- & -- & -- & -- & --\\
-CausalLR & -- & -- & -- & -- & -- & --\\
-CausalNN & -- & -- & -- & -- & -- & --\\
-FreshBoost & -- & -- & -- & -- & -- & --\\
-LagBoost & -- & -- & -- & -- & -- & --\\
-LagBoost $-$ FreshBoost & -- & -- & -- & -- & -- & --\\
-\quad 95\% interval & -- & -- & -- & -- & -- & --\\
-\quad adjusted $p$ & -- & -- & -- & -- & -- & --\\
+Degree+triad LR & 0.771 & 0.770 & 0.768 & 0.763 & 0.755 & 0.743\\
+CausalLR & 0.783 & 0.781 & 0.779 & 0.775 & 0.769 & 0.756\\
+CausalNN & 0.792 & 0.791 & 0.789 & 0.784 & 0.775 & 0.761\\
+FreshBoost & 0.796 & \textbf{0.794} & 0.792 & 0.786 & 0.777 & 0.762\\
+LagBoost & \textbf{0.797} & \textbf{0.794} & \textbf{0.793} & \textbf{0.787} & \textbf{0.780} & \textbf{0.765}\\
+LagBoost $-$ FreshBoost & $+0.000$ & $+0.001$ & $+0.001$ & $+0.001$ & $+0.003$ & $+0.003$\\
+\quad 95\% interval & \scriptsize[$-0.000$, $+0.001$] & \scriptsize[$-0.000$, $+0.001$] & \scriptsize[$-0.000$, $+0.002$] & \scriptsize[$+0.000$, $+0.002$] & \scriptsize[$+0.001$, $+0.005$] & \scriptsize[$+0.000$, $+0.005$]\\
+\quad adjusted $p$ & 1.000 & 0.889 & 0.647 & 0.558 & 0.091 & 0.558\\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -1,1 +1,9 @@
-Runs in progress.
+Table~\ref{tab:conf} gives the results on the two networks that were not used in development. Three findings can be compared with the main study.
+
+First, delay is costly on Epinions as well: \fresh{} loses \confDropEpin{} AUC at 90 days. On Reddit titles it loses \confDropTitle, about as little as on the Reddit network of the main study.
+
+Second, \lag{} has the highest AUC at every delay from 0 to 90 days on both networks. At delay 0 its lead over CausalNN, the closest baseline, is small on both (\confLagBoostEpinZero{} against \confSTEMNEpinZero{} and \confLagBoostTitleZero{} against \confSTEMNTitleZero). On Epinions this lead is not significant. In the frozen regime on Epinions the degree and triad model is better (\confleskovecliveEpinFrozen{} against \confLagBoostEpinFrozen).
+
+Third, the gain from delay-randomised training is not confirmed as a general effect. \lag{} has a higher AUC than \fresh{} in all twelve cells, but at delays up to 90 days the gain is at most \confGainMax, and none of the gains is significant after correction. On Epinions this holds although the loss caused by delay is large. A large loss therefore does not imply that training can recover much of it, and the recovery on Bitcoin-OTC and Wiki-RfA should not be expected on every network.
+
+Whether a network benefits can be checked before deployment. We compared the gain of \lag{} over \fresh{} on validation data with the gain on test data for the six networks and the four delays from 1 to 90 days. In \valAgree{} of the \valCells{} cells the two agree on whether the gain exceeds 0.005, and their rank correlation is \valRho. This analysis is exploratory: we made it after seeing the test results, and the threshold is our choice.

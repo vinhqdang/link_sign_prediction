@@ -11,7 +11,7 @@ Model & Macro-F1 & F1 (neg) & AP (neg) & Log loss \\
 SignDyG (reimpl.) & 0.718{\scriptsize\,$\pm$\,0.020}$^{3}$ & 0.514{\scriptsize\,$\pm$\,0.034}$^{3}$ & 0.562{\scriptsize\,$\pm$\,0.035}$^{3}$ & 2.957{\scriptsize\,$\pm$\,0.153}$^{3}$ \\
 SignDyG (reimpl., no class weight) & 0.746$^{1}$ & 0.573$^{1}$ & 0.603$^{1}$ & 0.821$^{1}$ \\
 TGN (batch memory) & 0.693{\scriptsize\,$\pm$\,0.015} & 0.468{\scriptsize\,$\pm$\,0.031} & 0.496{\scriptsize\,$\pm$\,0.016} & 0.870{\scriptsize\,$\pm$\,0.040} \\
-TGN (timely memory) & 0.711$^{1}$ & 0.498$^{1}$ & 0.531$^{1}$ & 0.857$^{1}$ \\
+TGN (timely memory) & 0.705{\scriptsize\,$\pm$\,0.008}$^{2}$ & 0.486{\scriptsize\,$\pm$\,0.017}$^{2}$ & 0.522{\scriptsize\,$\pm$\,0.011}$^{2}$ & 0.810{\scriptsize\,$\pm$\,0.066}$^{2}$ \\
 DyGFormer & 0.714{\scriptsize\,$\pm$\,0.015}$^{3}$ & 0.503{\scriptsize\,$\pm$\,0.029}$^{3}$ & 0.548{\scriptsize\,$\pm$\,0.015}$^{3}$ & 0.994{\scriptsize\,$\pm$\,0.057}$^{3}$ \\
 CausalLR & 0.765{\scriptsize\,$\pm$\,0.006} & 0.600{\scriptsize\,$\pm$\,0.007} & 0.653{\scriptsize\,$\pm$\,0.002} & 0.307{\scriptsize\,$\pm$\,0.001} \\
 CausalNN & 0.769{\scriptsize\,$\pm$\,0.009} & 0.608{\scriptsize\,$\pm$\,0.012} & 0.663{\scriptsize\,$\pm$\,0.007} & 0.310{\scriptsize\,$\pm$\,0.005} \\
@@ -48,8 +48,8 @@ TGN (timely memory) & -- & -- & -- & -- \\
 DyGFormer & 0.613$^{1}$ & 0.288$^{1}$ & 0.226$^{1}$ & 0.529$^{1}$ \\
 CausalLR & 0.617{\scriptsize\,$\pm$\,0.001} & 0.298{\scriptsize\,$\pm$\,0.004} & 0.228{\scriptsize\,$\pm$\,0.000} & 0.213{\scriptsize\,$\pm$\,0.000} \\
 CausalNN & 0.622{\scriptsize\,$\pm$\,0.002} & 0.307{\scriptsize\,$\pm$\,0.004} & 0.232{\scriptsize\,$\pm$\,0.003} & 0.211{\scriptsize\,$\pm$\,0.000} \\
-FreshBoost & 0.628{\scriptsize\,$\pm$\,0.001}$^{6}$ & 0.317{\scriptsize\,$\pm$\,0.002}$^{6}$ & \textbf{0.245}{\scriptsize\,$\pm$\,0.001}$^{7}$ & \textbf{0.208}{\scriptsize\,$\pm$\,0.000}$^{7}$ \\
-LagBoost & \textbf{0.629}{\scriptsize\,$\pm$\,0.001}$^{6}$ & \textbf{0.320}{\scriptsize\,$\pm$\,0.001}$^{6}$ & \textbf{0.245}{\scriptsize\,$\pm$\,0.002}$^{7}$ & \textbf{0.208}{\scriptsize\,$\pm$\,0.000}$^{7}$ \\
+FreshBoost & 0.628{\scriptsize\,$\pm$\,0.001} & 0.318{\scriptsize\,$\pm$\,0.002} & \textbf{0.245}{\scriptsize\,$\pm$\,0.001} & \textbf{0.208}{\scriptsize\,$\pm$\,0.000} \\
+LagBoost & \textbf{0.630}{\scriptsize\,$\pm$\,0.001} & \textbf{0.320}{\scriptsize\,$\pm$\,0.001} & \textbf{0.245}{\scriptsize\,$\pm$\,0.001} & \textbf{0.208}{\scriptsize\,$\pm$\,0.000} \\
 \bottomrule
 \end{tabular}
 \end{table}
