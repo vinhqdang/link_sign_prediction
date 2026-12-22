@@ -175,3 +175,251 @@ def test_end_to_end_tiny_synthetic_matches_run_stream_order(tmp_path, monkeypatc
     save_predictions(tmp_path / "again", "synthetic", "stream", "TGN", 0,
                      np.zeros(len(y_te)), y_te, subset_masks(ctx))
     assert (tmp_path / "again" / "preds" / "synthetic_stream_TGN_s0.npz").exists()
+
+
+# ---------------------------------------------------------------------------
+# --state frozen versus --state stream
+# ---------------------------------------------------------------------------
+
+TOL = 1e-5  # run-to-run float noise on CPU is about 1e-7
+
+
+def _split_df(seed: int, m: int = 1500, n_nodes: int = 20):
+    """Signed stream split 70/15/15. Node ``n_nodes`` occurs only in validation and test rows,
+    so it has no training history and must still be a valid query in frozen mode."""
+    df, _ = _ties_df(seed=seed, n_nodes=n_nodes, m=m, n_levels=600)
+    split = stream_split(df)
+    late = np.flatnonzero(np.arange(len(df)) >= split["c1"])[::7]
+    df.loc[late, "src"] = n_nodes
+    return df, n_nodes + 1, split
+
+
+def _with_signs(df, rows, flip: bool):
+    """Copy of df with the signs of the given row indices negated (or left alone)."""
+    out = df.copy()
+    if flip:
+        out.loc[rows, "sign"] = -out.loc[rows, "sign"]
+    return out
+
+
+def _model(name: str, g: dict, seed: int = 0):
+    dg.set_random_seed(seed)
+    bb = dg.build_backbone(name, g, "cpu")
+    head = MergeLayer(input_dim1=dg.NODE_DIM, input_dim2=dg.NODE_DIM, hidden_dim=dg.NODE_DIM,
+                      output_dim=1).to("cpu")
+    return bb, head
+
+
+def _train_one_epoch(name: str, g: dict, split: dict, seed: int = 0):
+    """One training epoch on rows [0, c1) with run_model's optimiser and loss."""
+    c1 = split["c1"]
+    bb, head = _model(name, g, seed)
+    weights = [p for k, p in bb.named_parameters() if not k.startswith("memory_bank.")]
+    opt = torch.optim.Adam(weights + list(head.parameters()), lr=dg.LR)
+    n_pos = int(g["y"][:c1].sum())
+    crit = torch.nn.BCEWithLogitsLoss(pos_weight=torch.tensor((c1 - n_pos) / n_pos))
+    dg.train_epoch(name, bb, head, opt, crit, g, 0, c1, "cpu", 0)
+    return bb, head
+
+
+def _memory_snapshot(bb):
+    """TGN memory, last update times and pending raw messages (None for DyGFormer)."""
+    if not hasattr(bb, "memory_bank"):
+        return None
+    mb = bb.memory_bank
+    pending = {k: len(v) for k, v in mb.node_raw_messages.items() if len(v) > 0}
+    return mb.node_memories.detach().clone(), mb.node_last_updated_times.detach().clone(), pending
+
+
+def _score_in_random_batches(name, bb, head, g, lo, hi, seed: int, size: int = 40):
+    """Scores of rows [lo, hi) computed in a random batch order with smaller batches."""
+    rng = np.random.default_rng(seed)
+    spans = list(dg.chunks(g["times"], lo, hi, size=size))
+    out = np.empty(hi - lo, dtype=np.float64)
+    bb.eval()
+    head.eval()
+    with torch.no_grad():
+        for i in rng.permutation(len(spans)):
+            a, b = spans[i]
+            logit = dg.batch_logits(name, bb, head, g, a, b, update_memory=False)
+            out[a - lo:b - lo] = torch.sigmoid(logit).numpy()
+    return out
+
+
+def test_frozen_sampler_holds_training_events_only():
+    df, n, split = _split_df(seed=7)
+    c1 = split["c1"]
+    g = dg.build_graph(df, n, split, "frozen")
+    late_nodes = g["src"][c1:]
+    for node in np.unique(late_nodes):
+        for t in g["times"][c1:c1 + 20]:
+            _, eids, times, _ = g["sampler"].find_neighbors_before(node, t)
+            assert np.all(eids <= c1)  # edge id e is row e - 1; only training rows are indexed
+            assert np.all(times < t)
+    # the node that occurs only after the cut has an empty history at every query time
+    unseen = n  # 1-based id of the last 0-based node
+    _, eids, _, _ = g["sampler"].find_neighbors_before(unseen, g["times"][-1] + 1)
+    assert len(eids) == 0
+    assert np.all(g["edge_raw"][c1 + 1:] == 0)
+
+
+@pytest.mark.parametrize("name", ["DyGFormer", "TGN"])
+def test_frozen_val_and_test_scores_ignore_their_signs_and_batch_order(name):
+    df, n, split = _split_df(seed=5)
+    c1, c2, n_rows = split["c1"], split["c2"], split["n"]
+    rest = np.arange(c1, n_rows)
+    g = dg.build_graph(df, n, split, "frozen")
+    g_flip = dg.build_graph(_with_signs(df, rest, flip=True), n, split, "frozen")
+    assert not np.array_equal(g["y"][c1:], g_flip["y"][c1:])  # the labels really differ
+
+    bb, head = _train_one_epoch(name, g, split)
+    bb_f, head_f = _train_one_epoch(name, g_flip, split)
+    # training reads training rows only; CPU kernels differ by ~1e-7 between runs, hence the tolerance
+    for (k, v), (_, v_f) in zip(bb.state_dict().items(), bb_f.state_dict().items()):
+        torch.testing.assert_close(v, v_f, rtol=0, atol=TOL, msg=f"training used a val/test sign: {k}")
+
+    before = _memory_snapshot(bb)
+    p_va = dg.eval_stream(name, bb, head, g, c1, c2, update_memory=False)
+    p_te = dg.eval_stream(name, bb, head, g, c2, n_rows, update_memory=False)
+    after = _memory_snapshot(bb)
+    if before is not None:  # evaluation neither writes memory nor stores raw messages
+        assert torch.equal(before[0], after[0]) and torch.equal(before[1], after[1])
+        assert before[2] == after[2]
+
+    p_va_f = dg.eval_stream(name, bb_f, head_f, g_flip, c1, c2, update_memory=False)
+    p_te_f = dg.eval_stream(name, bb_f, head_f, g_flip, c2, n_rows, update_memory=False)
+    np.testing.assert_allclose(p_va, p_va_f, rtol=0, atol=TOL)
+    np.testing.assert_allclose(p_te, p_te_f, rtol=0, atol=TOL)
+
+    # permuted test batches (and different batch sizes) give the same scores
+    p_te_perm = _score_in_random_batches(name, bb, head, g, c2, n_rows, seed=1)
+    np.testing.assert_allclose(p_te_perm, p_te, rtol=0, atol=TOL)
+    p_te_perm_f = _score_in_random_batches(name, bb_f, head_f, g_flip, c2, n_rows, seed=2)
+    np.testing.assert_allclose(p_te_perm_f, p_te, rtol=0, atol=TOL)
+
+
+@pytest.mark.parametrize("name", ["DyGFormer", "TGN"])
+def test_stream_val_signs_change_test_scores(name):
+    """Sanity for the frozen test above: in stream mode validation events enter the history."""
+    df, n, split = _split_df(seed=6)
+    c1, c2, n_rows = split["c1"], split["c2"], split["n"]
+    g = dg.build_graph(df, n, split, "stream")
+    g_flip = dg.build_graph(_with_signs(df, np.arange(c1, c2), flip=True), n, split, "stream")
+    bb, head = _train_one_epoch(name, g, split)
+    bb_f, head_f = _train_one_epoch(name, g_flip, split)
+    dg.eval_stream(name, bb, head, g, c1, c2)  # stream: validation is absorbed after scoring
+    dg.eval_stream(name, bb_f, head_f, g_flip, c1, c2)
+    p_te = dg.eval_stream(name, bb, head, g, c2, n_rows)
+    p_te_f = dg.eval_stream(name, bb_f, head_f, g_flip, c2, n_rows)
+    assert np.abs(p_te - p_te_f).max() > 1e-3  # far above TOL: the test above is not vacuous
+
+
+# ---------------------------------------------------------------------------
+# label delay: --eval-delays and --train-delays
+# ---------------------------------------------------------------------------
+
+def _rel_times(df, split):
+    return df["time"].to_numpy(np.float64) - split["t_start"]
+
+
+@pytest.mark.parametrize("name", ["DyGFormer", "TGN"])
+def test_delay0_rows_equal_stream_rows(tmp_path, name):
+    df, n, split = _split_df(seed=9)
+    g = dg.build_graph(df, n, split, "stream")
+    ctx = dg.make_ctx(df, n, split, seed=0, graph_s=0.0)
+    args = SimpleNamespace(epochs=1, max_train_batches=3, save_preds=False, patience=20,
+                           state="stream", eval_regimes=[dg.parse_regime("0")], train_regimes=[])
+    rows = dg.run_model(name, "synthetic", g, ctx, split, 0, args, "cpu", tmp_path)
+    stream = [r for r in rows if r["state"] == "stream"]
+    delay0 = [r for r in rows if r["state"] == "delay0"]
+    assert len(stream) == len(delay0) > 0
+    for a, b in zip(stream, delay0):
+        for key in ("subset", "n", "auc", "macro_f1", "brier", "threshold", "val_auc"):
+            assert a[key] == b[key], key
+
+
+def test_parse_regime_names_and_bounds():
+    assert dg.parse_regime("0") == dg.Regime("delay0", "delay", 0.0)
+    assert dg.parse_regime("7").seconds == 7 * 86400
+    assert dg.parse_regime("1.5").name == "delay1.5"
+    assert dg.parse_regime("frozen").kind == "frozen"
+    for bad in ("-1", "abc", "nan"):
+        with pytest.raises(ValueError):
+            dg.parse_regime(bad)
+    with pytest.raises(ValueError):
+        dg.parse_regimes(["1", "1.0"])  # both name delay1
+
+
+@pytest.mark.parametrize("name", ["DyGFormer", "TGN"])
+def test_delay_window_flip_leaves_far_test_row_unchanged(name):
+    """Events in (t - d, t] are not visible to a query at t under delay d. Flip all of them for
+    the last test row (the farthest query) and check that its score, and every earlier test
+    score, is unchanged. Flipping the events before t - d must change it (sanity)."""
+    df, n, split = _split_df(seed=10)
+    c1, c2, n_rows = split["c1"], split["c2"], split["n"]
+    T = _rel_times(df, split)
+    i = n_rows - 1
+    d = float((T[i] - T[c2]) / 2)  # window (T[i]-d, T[i]] lies inside the test span
+    regime = dg.Regime("delayx", "delay", d)
+    lo = T[i] - d
+    rows = np.arange(len(df))
+    window = np.flatnonzero((T > lo) & (T <= T[i]) & (rows >= c2))
+    before = np.flatnonzero((T < lo) & (rows >= c2))
+    assert len(window) > 0 and len(before) > 0
+
+    g = dg.build_graph(df, n, split, "stream")
+    g_win = dg.build_graph(_with_signs(df, window, flip=True), n, split, "stream")
+    g_bef = dg.build_graph(_with_signs(df, before, flip=True), n, split, "stream")
+    bb, head = _train_one_epoch(name, g, split)
+    bb_w, head_w = _train_one_epoch(name, g_win, split)
+    bb_b, head_b = _train_one_epoch(name, g_bef, split)
+
+    _, p_te = dg.score_regime(name, bb, head, g, split, regime, None)
+    _, p_te_w = dg.score_regime(name, bb_w, head_w, g_win, split, regime, None)
+    _, p_te_b = dg.score_regime(name, bb_b, head_b, g_bef, split, regime, None)
+    assert np.all(T[c2:] <= T[i])  # so every test row is one this check covers
+    np.testing.assert_allclose(p_te_w, p_te, rtol=0, atol=TOL)
+    assert abs(p_te_b[-1] - p_te[-1]) > 1e-4  # real effect, about 100x the CPU noise
+
+
+def test_train_delay_plan_cuts_are_never_after_the_query_time():
+    df, n, split = _split_df(seed=11)
+    T = _rel_times(df, split)
+    c1 = split["c1"]
+    regimes = [dg.Regime("delay0", "delay", 0.0), dg.Regime("delay300", "delay", 300.0),
+               dg.Regime("delayfrozen", "frozen", 0.0)]
+    plan = dg.TrainDelays(regimes, df["time"].to_numpy(np.float64) - split["t_start"], c1)
+    picks = np.concatenate([plan.new_epoch(e, seed=0) for e in (1, 2)])
+    assert np.all(plan.cuts <= T[:c1])
+    assert set(np.unique(picks)) == {0, 1, 2}  # every regime is drawn
+    # the frozen snapshot cut is the time of a block start, i.e. a group start at or before the row
+    frozen_rows = plan.new_epoch(3, seed=0) == 2
+    snap = plan.cuts[frozen_rows]
+    assert np.all(np.isin(snap, T[plan.starts]))
+
+
+def test_train_delays_run_and_never_request_a_cut_after_the_query(tmp_path, monkeypatch):
+    df, n, split = _split_df(seed=12)
+    g = dg.build_graph(df, n, split, "stream")
+    ctx = dg.make_ctx(df, n, split, seed=0, graph_s=0.0)
+    seen = []
+    original = dg.CutSampler._cut
+
+    def spy(self, node_ids, times):
+        out = original(self, node_ids, times)  # raises if any cut is after its query
+        seen.append((len(out), bool(self.queue)))
+        return out
+
+    monkeypatch.setattr(dg.CutSampler, "_cut", spy)
+    args = SimpleNamespace(epochs=2, max_train_batches=3, save_preds=True, patience=20,
+                           state="stream", eval_regimes=[dg.Regime("delay300", "delay", 300.0)],
+                           train_regimes=[dg.Regime("delay0", "delay", 0.0),
+                                          dg.Regime("delay300", "delay", 300.0),
+                                          dg.Regime("delayfrozen", "frozen", 0.0)])
+    rows = dg.run_model("DyGFormer", "synthetic", g, ctx, split, 0, args, "cpu", tmp_path)
+    assert {r["model"] for r in rows} == {"DyGFormer-delay"}
+    assert {r["state"] for r in rows} == {"stream", "delay300"}
+    assert any(q for _, q in seen)  # training used the explicit per-row plan
+    assert len(seen) > 0
+    with pytest.raises(SystemExit):
+        dg.parse_args(["--train-delays", "7", "--eval-delays", "1", "--model", "TGN"])
