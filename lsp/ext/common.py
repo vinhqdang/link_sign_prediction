@@ -42,7 +42,7 @@ import torch
 from torch import nn
 
 from lsp.data import load_dataset
-from lsp.dyg_sign import BATCH_SIZE, STATE, _auc, chunks, check_reference, make_ctx, resolve_device
+from lsp.dyg_sign import BATCH_SIZE, DEFAULT_STATE as STATE, _auc, chunks, check_reference, make_ctx, resolve_device
 from lsp.run_stream import (resolve_datasets, save_predictions, score_rows,
                             stream_split, subset_masks, write_results, write_summary)
 
