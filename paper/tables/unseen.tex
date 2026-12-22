@@ -1,7 +1,7 @@
 \begin{table}[t]
 \centering
 \small
-\caption{Unseen label delays (never used in training): test AUC of FreshBoost and LagBoost. Difference on the seeds present for both. Superscript: seeds when not 10.}
+\caption{Test AUC at delays (in days) that are not among the training delays. LagBoost-finite is trained without frozen snapshots, so it sees only the delays 0, 1, 7, 30 and 90. Differences use the seeds present for both models. Superscript: seeds when not 10.}
 \label{tab:unseen}
 \begin{tabular}{lrrrr}
 \toprule
@@ -10,22 +10,26 @@ Model & 3 & 14 & 60 & 180 \\
 \multicolumn{5}{l}{\emph{Alpha}} \\
 FreshBoost & 0.853{\scriptsize\,$\pm$\,0.001} & 0.809{\scriptsize\,$\pm$\,0.001} & 0.726{\scriptsize\,$\pm$\,0.002} & 0.599{\scriptsize\,$\pm$\,0.004} \\
 LagBoost & 0.861{\scriptsize\,$\pm$\,0.001} & 0.826{\scriptsize\,$\pm$\,0.001} & 0.764{\scriptsize\,$\pm$\,0.003} & 0.655{\scriptsize\,$\pm$\,0.008} \\
-Difference (LagBoost minus FreshBoost) & $+0.008$ & $+0.016$ & $+0.039$ & $+0.056$ \\
+LagBoost-finite & 0.860{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.824{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.763{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.666{\scriptsize\,$\pm$\,0.010}$^{2}$ \\
+LagBoost-finite minus FreshBoost & $+0.006$$^{2}$ & $+0.013$$^{2}$ & $+0.036$$^{2}$ & $+0.067$$^{2}$ \\
 \midrule
 \multicolumn{5}{l}{\emph{OTC}} \\
 FreshBoost & 0.851{\scriptsize\,$\pm$\,0.001} & 0.824{\scriptsize\,$\pm$\,0.001} & 0.746{\scriptsize\,$\pm$\,0.002} & 0.597{\scriptsize\,$\pm$\,0.002} \\
 LagBoost & 0.872{\scriptsize\,$\pm$\,0.001} & 0.861{\scriptsize\,$\pm$\,0.001} & 0.829{\scriptsize\,$\pm$\,0.002} & 0.706{\scriptsize\,$\pm$\,0.006} \\
-Difference (LagBoost minus FreshBoost) & $+0.021$ & $+0.037$ & $+0.084$ & $+0.108$ \\
+LagBoost-finite & -- & -- & -- & -- \\
+LagBoost-finite minus FreshBoost & -- & -- & -- & -- \\
 \midrule
 \multicolumn{5}{l}{\emph{Wiki}} \\
-FreshBoost & 0.750{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.707{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.699{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.666{\scriptsize\,$\pm$\,0.001}$^{2}$ \\
-LagBoost & 0.766{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.736{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.728{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.704{\scriptsize\,$\pm$\,0.001}$^{2}$ \\
-Difference (LagBoost minus FreshBoost) & $+0.017$$^{2}$ & $+0.029$$^{2}$ & $+0.029$$^{2}$ & $+0.038$$^{2}$ \\
+FreshBoost & 0.750{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.707{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.699{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.666{\scriptsize\,$\pm$\,0.001}$^{3}$ \\
+LagBoost & 0.767{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.736{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.728{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.704{\scriptsize\,$\pm$\,0.000}$^{3}$ \\
+LagBoost-finite & -- & -- & -- & -- \\
+LagBoost-finite minus FreshBoost & -- & -- & -- & -- \\
 \midrule
 \multicolumn{5}{l}{\emph{Reddit}} \\
 FreshBoost & 0.787{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.784{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.779{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.748{\scriptsize\,$\pm$\,0.000}$^{2}$ \\
 LagBoost & 0.788{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.785{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.780{\scriptsize\,$\pm$\,0.000}$^{2}$ & 0.751{\scriptsize\,$\pm$\,0.000}$^{2}$ \\
-Difference (LagBoost minus FreshBoost) & $+0.001$$^{2}$ & $+0.001$$^{2}$ & $+0.001$$^{2}$ & $+0.003$$^{2}$ \\
+LagBoost-finite & -- & -- & -- & -- \\
+LagBoost-finite minus FreshBoost & -- & -- & -- & -- \\
 \bottomrule
 \end{tabular}
 \end{table}

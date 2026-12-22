@@ -1,0 +1,21 @@
+\begin{table}[t]
+\centering
+\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Other chronological cuts. Train gives the share of events used for training; the next 10\% are used for validation and the following 10\% for testing. Left: AUC at delay 0. Right: AUC of LagBoost minus AUC of FreshBoost by delay. Means over three seeds for LagBoost and FreshBoost.}
+\label{tab:cuts}
+\begin{tabular}{llrrrrrrrrr}
+\toprule
+ & & \multicolumn{3}{c}{AUC, delay 0} & \multicolumn{6}{c}{LagBoost minus FreshBoost at delay (days)} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-11}
+Dataset & Train & CausalLR & CausalNN & LagBoost & 0 & 1 & 7 & 30 & 90 & frozen \\
+\midrule
+Bitcoin-Alpha & 50\% & 0.862 & 0.858 & 0.898 & $-0.002$ & $+0.003$ & $+0.028$ & $+0.047$ & $+0.085$ & $+0.019$ \\
+ & 60\% & 0.895 & 0.885 & 0.941 & $-0.002$ & $-0.001$ & $-0.003$ & $+0.010$ & $-0.001$ & $-0.016$ \\
+ & 80\% & 0.832 & 0.828 & 0.866 & $+0.005$ & $+0.007$ & $+0.014$ & $+0.026$ & $+0.037$ & $+0.037$ \\
+\midrule
+Bitcoin-OTC & 50\% & 0.928 & 0.927 & 0.951 & $+0.002$ & $+0.016$ & $+0.034$ & $+0.055$ & $+0.018$ & $+0.043$ \\
+ & 60\% & 0.954 & 0.955 & 0.972 & $-0.002$ & $+0.016$ & $+0.043$ & $+0.161$ & $+0.209$ & $+0.156$ \\
+ & 80\% & 0.908 & 0.899 & 0.936 & $-0.001$ & $+0.016$ & $+0.027$ & $+0.041$ & $+0.080$ & $+0.047$ \\
+\bottomrule
+\end{tabular}
+\end{table}

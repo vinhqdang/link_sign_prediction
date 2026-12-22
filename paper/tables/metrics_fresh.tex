@@ -1,7 +1,7 @@
 \begin{table}[t]
 \centering
 \small
-\caption{Delay-0 metrics for the main models. Mean over seeds, small $\pm$ is the standard deviation; superscript gives seeds when not 10. Macro-F1 and F1 (neg) use the validation-chosen threshold. Bold: best in each column within a dataset block (lowest for log loss).}
+\caption{Other metrics at delay 0. Mean over seeds, small $\pm$ is the standard deviation; superscript gives seeds when not 10. Macro-F1 and F1 (neg) use the validation-chosen threshold. Bold: best in each column within a dataset block (lowest for log loss).}
 \label{tab:metrics}
 \begin{tabular}{lrrrr}
 \toprule
@@ -31,8 +31,8 @@ TGN & 0.783{\scriptsize\,$\pm$\,0.002}$^{3}$ & 0.664{\scriptsize\,$\pm$\,0.006}$
 DyGFormer & 0.774{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.649{\scriptsize\,$\pm$\,0.004}$^{3}$ & 0.714{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.444{\scriptsize\,$\pm$\,0.004}$^{3}$ \\
 CausalLR & 0.794{\scriptsize\,$\pm$\,0.001} & 0.678{\scriptsize\,$\pm$\,0.002} & 0.741{\scriptsize\,$\pm$\,0.000} & 0.322{\scriptsize\,$\pm$\,0.000} \\
 CausalNN & 0.797{\scriptsize\,$\pm$\,0.001} & 0.684{\scriptsize\,$\pm$\,0.003} & 0.754{\scriptsize\,$\pm$\,0.001} & 0.315{\scriptsize\,$\pm$\,0.001} \\
-FreshBoost & \textbf{0.804}{\scriptsize\,$\pm$\,0.001}$^{2}$ & \textbf{0.698}{\scriptsize\,$\pm$\,0.002}$^{2}$ & \textbf{0.768}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.306}{\scriptsize\,$\pm$\,0.000}$^{2}$ \\
-LagBoost & 0.803{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.693{\scriptsize\,$\pm$\,0.002}$^{2}$ & 0.767{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.307{\scriptsize\,$\pm$\,0.000}$^{2}$ \\
+FreshBoost & \textbf{0.804}{\scriptsize\,$\pm$\,0.001}$^{3}$ & \textbf{0.698}{\scriptsize\,$\pm$\,0.002}$^{3}$ & \textbf{0.768}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.306}{\scriptsize\,$\pm$\,0.000}$^{3}$ \\
+LagBoost & 0.803{\scriptsize\,$\pm$\,0.001}$^{3}$ & 0.693{\scriptsize\,$\pm$\,0.002}$^{3}$ & 0.767{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.307{\scriptsize\,$\pm$\,0.000}$^{3}$ \\
 \midrule
 \multicolumn{5}{l}{\emph{Reddit}} \\
 SignDyG (reimpl.) & 0.619$^{1}$ & 0.300$^{1}$ & 0.233$^{1}$ & 2.150$^{1}$ \\
@@ -40,8 +40,8 @@ TGN & 0.605$^{1}$ & 0.265$^{1}$ & 0.207$^{1}$ & 0.516$^{1}$ \\
 DyGFormer & 0.613$^{1}$ & 0.288$^{1}$ & 0.226$^{1}$ & 0.529$^{1}$ \\
 CausalLR & 0.617{\scriptsize\,$\pm$\,0.001} & 0.298{\scriptsize\,$\pm$\,0.004} & 0.228{\scriptsize\,$\pm$\,0.000} & 0.213{\scriptsize\,$\pm$\,0.000} \\
 CausalNN & 0.622{\scriptsize\,$\pm$\,0.002} & 0.307{\scriptsize\,$\pm$\,0.004} & 0.232{\scriptsize\,$\pm$\,0.003} & 0.211{\scriptsize\,$\pm$\,0.000} \\
-FreshBoost & 0.627$^{1}$ & 0.315$^{1}$ & \textbf{0.245}{\scriptsize\,$\pm$\,0.001}$^{2}$ & \textbf{0.208}{\scriptsize\,$\pm$\,0.000}$^{2}$ \\
-LagBoost & \textbf{0.628}$^{1}$ & \textbf{0.320}$^{1}$ & \textbf{0.245}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.208}{\scriptsize\,$\pm$\,0.000}$^{2}$ \\
+FreshBoost & 0.628{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.316{\scriptsize\,$\pm$\,0.001}$^{2}$ & \textbf{0.245}{\scriptsize\,$\pm$\,0.001}$^{2}$ & \textbf{0.208}{\scriptsize\,$\pm$\,0.000}$^{2}$ \\
+LagBoost & \textbf{0.629}{\scriptsize\,$\pm$\,0.001}$^{2}$ & \textbf{0.319}{\scriptsize\,$\pm$\,0.001}$^{2}$ & \textbf{0.245}{\scriptsize\,$\pm$\,0.000}$^{2}$ & \textbf{0.208}{\scriptsize\,$\pm$\,0.000}$^{2}$ \\
 \bottomrule
 \end{tabular}
 \end{table}
