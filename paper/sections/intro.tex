@@ -11,7 +11,7 @@ We study this question with a single quantity, the observation delay $d$: at tim
 
 \emph{Training on mixed delays recovers part of the loss at little cost.} \lag{} computes causal signed features under several delays, lets every training event draw one of them at random, and fits one ensemble. Compared with the same model trained on fresh histories, it gains \auclagGainAlphaNinety{}, \auclagGainOtcNinety{} and \auclagGainWikiNinety{} AUC at a delay of 90 days on Bitcoin-Alpha, Bitcoin-OTC and Wiki-RfA, and does not lose accuracy measurably at delay 0. On Reddit, where delay does little harm, the gain is small.
 
-The same ensemble is also a strong predictor in the usual setting. With fresh histories it exceeds TGN, DyGFormer and our implementation of SignDyG on all four networks, and it exceeds the AUC published for SignDyG on the two Bitcoin networks, where the splits agree.
+The same ensemble is also a strong predictor in the usual setting. With fresh histories it scores higher than TGN, DyGFormer and our implementation of SignDyG on all four networks, by 0.017 to 0.058 AUC, and it exceeds the AUC published for SignDyG on the two Bitcoin networks, where the splits agree.
 
 Our contributions are:
 \begin{enumerate}

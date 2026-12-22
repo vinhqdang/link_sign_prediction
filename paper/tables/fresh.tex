@@ -15,12 +15,13 @@ SignDyG (reimpl.) & 0.822{\scriptsize\,$\pm$\,0.010}$^{3}$ & 0.906{\scriptsize\,
 SignDyG (published) & 0.811 & 0.896 & -- & -- \\
 \midrule
 \multicolumn{5}{l}{\emph{Temporal graph models}} \\
-TGN & 0.815{\scriptsize\,$\pm$\,0.004} & 0.909{\scriptsize\,$\pm$\,0.003} & 0.892{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.770$^{1}$ \\
+TGN (batch memory) & 0.815{\scriptsize\,$\pm$\,0.004} & 0.909{\scriptsize\,$\pm$\,0.003} & 0.892{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.770$^{1}$ \\
+TGN (timely memory) & -- & -- & -- & -- \\
 DyGFormer & 0.821{\scriptsize\,$\pm$\,0.006}$^{3}$ & 0.907{\scriptsize\,$\pm$\,0.003}$^{3}$ & 0.887{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.769$^{1}$ \\
 \midrule
 \multicolumn{5}{l}{\emph{Feature models}} \\
-Degree+triad LR, static & 0.472{\scriptsize\,$\pm$\,0.000} & 0.644{\scriptsize\,$\pm$\,0.000} & 0.549{\scriptsize\,$\pm$\,0.000} & 0.737{\scriptsize\,$\pm$\,0.000} \\
-Degree+triad LR, refitted & 0.799{\scriptsize\,$\pm$\,0.000} & 0.824{\scriptsize\,$\pm$\,0.000} & 0.682{\scriptsize\,$\pm$\,0.000} & 0.764{\scriptsize\,$\pm$\,0.000} \\
+Degree+triad LR, frozen & 0.472{\scriptsize\,$\pm$\,0.000} & 0.644{\scriptsize\,$\pm$\,0.000} & 0.549{\scriptsize\,$\pm$\,0.000} & 0.737{\scriptsize\,$\pm$\,0.000} \\
+Degree+triad LR & 0.855$^{1}$ & 0.888$^{1}$ & 0.877$^{1}$ & -- \\
 OptRep & 0.684{\scriptsize\,$\pm$\,0.000} & 0.840{\scriptsize\,$\pm$\,0.000} & 0.879{\scriptsize\,$\pm$\,0.000} & 0.685{\scriptsize\,$\pm$\,0.000} \\
 CausalLR-6 & 0.846{\scriptsize\,$\pm$\,0.004} & 0.910{\scriptsize\,$\pm$\,0.000} & 0.898{\scriptsize\,$\pm$\,0.000} & 0.739{\scriptsize\,$\pm$\,0.002} \\
 CausalLR & 0.865{\scriptsize\,$\pm$\,0.001} & \underline{0.919}{\scriptsize\,$\pm$\,0.000} & 0.902{\scriptsize\,$\pm$\,0.000} & 0.780{\scriptsize\,$\pm$\,0.000} \\
@@ -28,7 +29,7 @@ CausalNN & 0.860{\scriptsize\,$\pm$\,0.004} & 0.918{\scriptsize\,$\pm$\,0.003} &
 \midrule
 \multicolumn{5}{l}{\emph{This paper}} \\
 FreshBoost & \underline{0.874}{\scriptsize\,$\pm$\,0.001} & \textbf{0.941}{\scriptsize\,$\pm$\,0.000} & \textbf{0.911}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.795}{\scriptsize\,$\pm$\,0.000}$^{2}$ \\
-LagBoost & \textbf{0.879}{\scriptsize\,$\pm$\,0.001} & \textbf{0.941}{\scriptsize\,$\pm$\,0.000} & \textbf{0.911}{\scriptsize\,$\pm$\,0.000}$^{3}$ & \textbf{0.795}{\scriptsize\,$\pm$\,0.000}$^{2}$ \\
+LagBoost & \textbf{0.879}{\scriptsize\,$\pm$\,0.001} & \textbf{0.941}{\scriptsize\,$\pm$\,0.000} & \textbf{0.911}{\scriptsize\,$\pm$\,0.000}$^{4}$ & \textbf{0.795}{\scriptsize\,$\pm$\,0.000}$^{2}$ \\
 \bottomrule
 \end{tabular}
 \end{table}

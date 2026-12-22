@@ -31,6 +31,8 @@ def main():
     t = pd.read_csv(R / "tests.csv")
     for r in t[(t.family == "A") & (t.model_b == "SignDyG-reimpl")].itertuples():
         out.append(f"\\newcommand{{\\diffASignDyG{DS[r.dataset]}}}{{{r.diff:.3f}}}")
+    r = t[(t.family == "A") & (t.model_b == "DyGFormer") & (t.dataset == "bitcoin-alpha")].iloc[0]
+    out.append(f"\\newcommand{{\\pADyGFormerAlpha}}{{adjusted $p={r.holm_p:.3f}$}}")
     (ROOT / "paper" / "numbers_extra.tex").write_text("\n".join(out) + "\n")
 
     L = [r"\begin{table}[t]\centering\small",
