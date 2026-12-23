@@ -1,6 +1,6 @@
 Table~\ref{tab:conf} gives the results on the two networks that were not used in development. Three findings can be compared with the main study.
 
-First, delay is costly on Epinions as well: \fresh{} loses \confDropEpin{} AUC at 90 days. On Reddit titles it loses \confDropTitle, about as little as on the Reddit network of the main study.
+First, the large loss after a single day is not repeated: \fresh{} loses \confDropOneEpin{} AUC on Epinions and \confDropOneTitle{} on Reddit titles. Longer delays are costly on Epinions, where it loses \confDropEpin{} at 90 days. On Reddit titles it loses \confDropTitle, about as little as on the Reddit network of the main study.
 
 Second, \lag{} has the highest AUC of the models we ran at every delay from 0 to 90 days on both networks. At delay 0 its lead over CausalNN, the closest baseline, is small on both (\confLagBoostEpinZero{} against \confSTEMNEpinZero{} and \confLagBoostTitleZero{} against \confSTEMNTitleZero). After correction this lead is not significant on either network, and the lead over CausalLR is significant on Reddit titles only. In the frozen regime on Epinions the degree and triad model is better (\confleskovecliveEpinFrozen{} against \confLagBoostEpinFrozen).
 

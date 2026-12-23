@@ -116,7 +116,9 @@ def confirmation(dirs):
         if ds in set(res["dataset"]):
             a = stat["mean"]
             drop = a[ds, "delay0", "FreshBoost"] - a[ds, "delay90", "FreshBoost"]
+            one = a[ds, "delay0", "FreshBoost"] - a[ds, "delay1", "FreshBoost"]
             mac.append(rf"\newcommand{{\confDrop{short}}}{{{drop:.3f}}}")
+            mac.append(rf"\newcommand{{\confDropOne{short}}}{{{one:.3f}}}")
     (ROOT / "paper/numbers_conf.tex").write_text("\n".join(mac) + "\n")
     print(stat["mean"].unstack("state").round(4).to_string())
     print(T.round(4).to_string())
