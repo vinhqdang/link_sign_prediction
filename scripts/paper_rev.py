@@ -228,7 +228,7 @@ def calib_table(C, com):
              ("SignDyG-reimpl-noPW-delay", "SignDyG-delay"), ("FreshBoost", r"\fresh"), ("LagBoost", r"\lag")]
     L = [r"\begin{table}[!ht]\centering\footnotesize\setlength{\tabcolsep}{4pt}",
          r"\caption{Log loss before and after Platt scaling on validation predictions of the same regime, and average precision "
-         r"with negatives as the target class (not affected by the scaling), at delay 0 and 90 days. Means over three seeds; one seed for SignDyG on Wiki-RfA and Reddit.}\label{tab:calib}",
+         r"with negatives as the target class (not affected by the scaling), at delay 0 and 90 days. Means over three seeds; for SignDyG two seeds on Wiki-RfA and one on Reddit.}\label{tab:calib}",
          r"\begin{tabular}{lrrrrrr}\toprule", r" & \multicolumn{3}{c}{Delay 0} & \multicolumn{3}{c}{90 days}\\\cmidrule(lr){2-4}\cmidrule(l){5-7}",
          r"Model & Log loss & scaled & AP (neg) & Log loss & scaled & AP (neg)\\\midrule"]
     for ds, name in SIX_NETS[:4]:

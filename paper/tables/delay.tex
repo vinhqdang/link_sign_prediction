@@ -1,6 +1,6 @@
-\begin{table}[t]
+\begin{table}[tp]
 \centering
-\scriptsize
+\scriptsize\renewcommand{\arraystretch}{0.92}
 \caption{Test AUC under observation delay. Mean over seeds, small $\pm$ is the standard deviation; superscript gives seeds when not 10. Mean is over the six regimes and shown only for complete rows. OptRep, CausalLR and the degree+triad model are nearly deterministic and were run with one seed here, so their delay-0 values can differ by up to 0.002 from Table~\ref{tab:fresh}; the same holds for models with fewer seeds here. TGN is scored with timely memory. Bold: best in each column within a dataset block.}
 \label{tab:delay}
 \begin{tabular}{lrrrrrrr}
@@ -47,8 +47,8 @@ LagBoost-matched & \textbf{0.941}{\scriptsize\,$\pm$\,0.000}$^{3}$ & 0.879{\scri
 \midrule
 \multicolumn{8}{l}{\emph{Wiki}} \\
 TGN (timely memory) & 0.889$^{1}$ & 0.775$^{1}$ & 0.696$^{1}$ & 0.695$^{1}$ & 0.683$^{1}$ & 0.528$^{1}$ & 0.711 \\
-SignDyG (reimpl., no class weight) & 0.887$^{1}$ & 0.773$^{1}$ & 0.685$^{1}$ & 0.679$^{1}$ & 0.668$^{1}$ & 0.543$^{1}$ & 0.706 \\
-SignDyG-delay & 0.883$^{1}$ & 0.782$^{1}$ & 0.701$^{1}$ & 0.697$^{1}$ & 0.689$^{1}$ & 0.552$^{1}$ & 0.717 \\
+SignDyG (reimpl., no class weight) & 0.887{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.772{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.681{\scriptsize\,$\pm$\,0.006}$^{2}$ & 0.675{\scriptsize\,$\pm$\,0.006}$^{2}$ & 0.664{\scriptsize\,$\pm$\,0.006}$^{2}$ & 0.532{\scriptsize\,$\pm$\,0.016}$^{2}$ & 0.702 \\
+SignDyG-delay & 0.881{\scriptsize\,$\pm$\,0.003}$^{2}$ & 0.780{\scriptsize\,$\pm$\,0.003}$^{2}$ & 0.699{\scriptsize\,$\pm$\,0.003}$^{2}$ & 0.695{\scriptsize\,$\pm$\,0.002}$^{2}$ & 0.688{\scriptsize\,$\pm$\,0.001}$^{2}$ & 0.557{\scriptsize\,$\pm$\,0.008}$^{2}$ & 0.717 \\
 Degree+triad LR & 0.877$^{1}$ & 0.740$^{1}$ & 0.687$^{1}$ & 0.685$^{1}$ & 0.670$^{1}$ & 0.549$^{1}$ & 0.701 \\
 OptRep & 0.879$^{1}$ & 0.738$^{1}$ & 0.694$^{1}$ & 0.689$^{1}$ & 0.673$^{1}$ & 0.535$^{1}$ & 0.701 \\
 CausalLR & 0.902$^{1}$ & 0.790$^{1}$ & 0.719$^{1}$ & 0.711$^{1}$ & 0.692$^{1}$ & 0.544$^{1}$ & 0.726 \\

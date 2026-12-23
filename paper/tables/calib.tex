@@ -1,5 +1,5 @@
 \begin{table}[!ht]\centering\footnotesize\setlength{\tabcolsep}{4pt}
-\caption{Log loss before and after Platt scaling on validation predictions of the same regime, and average precision with negatives as the target class (not affected by the scaling), at delay 0 and 90 days. Means over three seeds; one seed for SignDyG on Wiki-RfA and Reddit.}\label{tab:calib}
+\caption{Log loss before and after Platt scaling on validation predictions of the same regime, and average precision with negatives as the target class (not affected by the scaling), at delay 0 and 90 days. Means over three seeds; for SignDyG two seeds on Wiki-RfA and one on Reddit.}\label{tab:calib}
 \begin{tabular}{lrrrrrr}\toprule
  & \multicolumn{3}{c}{Delay 0} & \multicolumn{3}{c}{90 days}\\\cmidrule(lr){2-4}\cmidrule(l){5-7}
 Model & Log loss & scaled & AP (neg) & Log loss & scaled & AP (neg)\\\midrule
@@ -22,8 +22,8 @@ SignDyG-delay & 0.549 & 0.236 & 0.725 & 0.661 & 0.368 & 0.496\\
 \multicolumn{7}{l}{\emph{Wiki-RfA}}\\
 CausalLR & 0.322 & 0.323 & 0.741 & 0.511 & 0.493 & 0.435\\
 CausalNN & 0.315 & 0.315 & 0.754 & 0.518 & 0.490 & 0.443\\
-SignDyG (no class weight) & 0.494 & 0.342 & 0.706 & 0.998 & 0.507 & 0.385\\
-SignDyG-delay & 0.424 & 0.345 & 0.703 & 0.727 & 0.499 & 0.398\\
+SignDyG (no class weight) & 0.476 & 0.341 & 0.710 & 1.000 & 0.509 & 0.375\\
+SignDyG-delay & 0.448 & 0.348 & 0.700 & 0.767 & 0.499 & 0.399\\
 \fresh & 0.306 & 0.307 & 0.768 & 0.508 & 0.493 & 0.414\\
 \lag & 0.307 & 0.307 & 0.767 & 0.476 & 0.478 & 0.457\\
 \midrule

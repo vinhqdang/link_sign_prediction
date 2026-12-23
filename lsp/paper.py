@@ -752,7 +752,8 @@ def delay_tex(lookup: dict) -> str:
         "deterministic and were run with one seed here, so their delay-0 values can differ by up to 0.002 "
         "from Table~\\ref{tab:fresh}; the same holds for models with fewer seeds here. TGN is scored "
         "with timely memory. Bold: best in each column within a dataset block.",
-        "tab:delay", "lrrrrrrr", lines).replace(r"\small", r"\scriptsize")
+        "tab:delay", "lrrrrrrr", lines).replace(r"\small", r"\scriptsize\renewcommand{\arraystretch}{0.92}")\
+        .replace(r"\begin{table}[t]", r"\begin{table}[tp]")
 
 
 def metrics_fresh_tex(lookup: dict) -> str:
