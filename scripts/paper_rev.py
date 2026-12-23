@@ -191,6 +191,25 @@ def calibration(dirs):
     return C
 
 
+def cost_table(files):
+    c = {json.loads(Path(f).read_text())["dataset"]: json.loads(Path(f).read_text()) for f in files}
+    pd.json_normalize(list(c.values())).to_csv(ROOT / "results/lag/cost.csv", index=False)
+    nets = [(d, n) for d, n in SIX_NETS if d in c]
+    L = [r"\begin{table}[t]\centering\footnotesize\setlength{\tabcolsep}{4pt}",
+         r"\caption{Cost on one thread of an " + c[nets[0][0]]["cpu_model"].replace("(R)", "").replace("@", "at")
+         + r". Features: replay of the whole stream, once for \fresh{} and once per regime for \lag. Query: "
+         r"mean time per test query, features included. Memory: peak of the training process.}\label{tab:cost}",
+         r"\begin{tabular}{lrlrrrr}\toprule",
+         r"Network & Training events & Model & Features (s) & Fit (s) & Query (ms) & Memory (GB)\\\midrule"]
+    for ds, name in nets:
+        for m, lab in (("CausalLR", "CausalLR"), ("FreshBoost", r"\fresh"), ("LagBoost", r"\lag")):
+            r = c[ds]["models"][m]
+            head = f"{name} & {c[ds]['n_train']:,}".replace(",", "{,}") if m == "CausalLR" else " & "
+            L.append(f"{head} & {lab} & {r['training_features_s']:.1f} & {r['fit_s']:.1f} & "
+                     f"{r['predict_per_1000_incl_features_s']:.2f} & {r['peak_rss_mb'] / 1024:.1f}" + r"\\")
+    (ROOT / "paper/tables/cost.tex").write_text("\n".join(L + [r"\bottomrule\end{tabular}", r"\end{table}"]) + "\n")
+
+
 def main(argv):
     i = argv.index("--rev")
     main_dirs, rev = argv[:i], Path(argv[i + 1])
@@ -251,7 +270,7 @@ def main(argv):
     W = ("delay1", "delay7", "delay30", "delay90")
     for ds, _ in SIX_NETS:
         k = KEY[ds]
-        for st in ("delay1", "delay90"):
+        for st in ("delay1", "delay7", "delay90"):
             f, full = val[ds, st, "FreshBoost"], val[ds, "delay0", "FreshBoost"]
             for m, a in (("src", "Src"), ("dst", "Dst"), ("pair", "Pair"), ("statusspring", "Stat")):
                 com(f"rest{a}{k}{WORD[st]}", f"{100 * (val[ds, st, f'Restore-{m}'] - f) / (full - f):.0f}".replace("-0", "0"))
@@ -286,8 +305,7 @@ def main(argv):
 
     C = calibration([d for d in dirs if Path(d).name.split("_")[0] in ("calib", "sdf", "sdd")])
     print(C.groupby(["dataset", "model", "state"])[["log_loss", "log_loss_cal"]].mean().unstack("state").round(3).to_string())
-    for f in sorted(glob.glob(str(rev / "cost*/cost_*.json"))):
-        print(Path(f).name, json.dumps(json.load(open(f)))[:900])
+    cost_table(sorted(glob.glob(str(rev / "cost/cost_*.json"))))
 
 
 if __name__ == "__main__":

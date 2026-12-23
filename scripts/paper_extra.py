@@ -33,9 +33,11 @@ def main():
         out.append(f"\\newcommand{{\\diffASignDyG{DS[r.dataset]}}}{{{r.diff:.3f}}}")
     for r in t[(t.family == "C") & t["diff"].notna()].itertuples():
         k = DS[r.dataset] + RG[r.state]
-        out += [f"\\newcommand{{\\dygDiff{k}}}{{${r.diff:+.3f}$}}",
-                f"\\newcommand{{\\dygCI{k}}}{{[${r.ci_lo:+.3f}$, ${r.ci_hi:+.3f}$]}}"]
-        print("C", r.dataset, r.state, r.n_seeds_a, r.n_seeds_b, round(r.diff, 4), round(r.ci_lo, 4),
+        q = "sdg" if r.model_a.startswith("SignDyG") else "dyg"
+        out += [f"\\newcommand{{\\{q}Diff{k}}}{{${r.diff:+.3f}$}}",
+                f"\\newcommand{{\\{q}CI{k}}}{{[${r.ci_lo:+.3f}$, ${r.ci_hi:+.3f}$]}}",
+                f"\\newcommand{{\\{q}P{k}}}{{{r.holm_p:.3f}}}"]
+        print("C", q, r.dataset, r.state, r.n_seeds_a, r.n_seeds_b, round(r.diff, 4), round(r.ci_lo, 4),
               round(r.ci_hi, 4), round(r.holm_p, 4))
     fd = t[(t.family == "D") & t["diff"].notna()]
     fin, fro = fd[~fd.state.isin(["delay0", "delayfrozen"])], fd[fd.state == "delayfrozen"]
