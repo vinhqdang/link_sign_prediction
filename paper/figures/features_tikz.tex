@@ -1,0 +1,38 @@
+\begin{tikzpicture}[x=1cm,y=1cm]
+\newcommand{\uv}{\node[user](u) at (0,0){$u$};\node[user](v) at (2,0){$v$};}
+\newcommand{\qq}{\draw[flow,densely dotted] (u)--node[midway,above=-1pt,font=\scriptsize]{?}(v);}
+\newcommand{\ttl}[2]{\node[anchor=south,align=center] at (1,1.2){\textbf{#1}\\[-1pt]\scriptsize #2};}
+\begin{scope}[shift={(0,0)}]\uv\qq\ttl{Counters (12)}{ratings given and received}
+  \draw[rpos](u)--++(-.55,.6);\draw[rneg](u)--++(-.65,-.45);\draw[rpos]($(u)+(.1,-.95)$)--(u);
+  \draw[rpos]($(v)+(.6,.6)$)--(v);\draw[rneg]($(v)+(.65,-.5)$)--(v);\draw[rpos](v)--++(-.1,-.95);
+\end{scope}
+\begin{scope}[shift={(4.6,0)}]\uv\ttl{Pair (7)}{earlier ratings between $u$ and $v$}
+  \draw[rpos](u) to[bend left=35](v);\draw[rneg](v) to[bend left=35](u);\qq
+\end{scope}
+\begin{scope}[shift={(9.2,0)}]\uv\qq\ttl{Triads (21)}{signs along common neighbours}
+  \node[user](w) at (1,.9){$w$};\node[user](x) at (1,-.9){$x$};
+  \draw[rpos](u)--(w);\draw[rneg](w)--(v);\draw[rpos](x)--(u);\draw[rpos](x)--(v);
+\end{scope}
+\begin{scope}[shift={(0,-3.3)}]\ttl{Status (1)}{gap between two potentials}
+  \draw[flow](-.3,-.75)--(-.3,1.05);
+  \draw(.1,-.4)--(.8,-.4);\draw(1.2,.5)--(1.9,.5);
+  \node[user,above=1pt] at (.45,-.4){$u$};\node[user,above=1pt] at (1.55,.5){$v$};
+  \draw[densely dotted,draw=mutc](.8,-.4)--(2.3,-.4);
+  \draw[{Stealth[length=4pt]}-{Stealth[length=4pt]},draw=mutc](2.15,-.4)--node[right]{$s_v-s_u$}(2.15,.5);
+\end{scope}
+\begin{scope}[shift={(4.6,-3.3)}]\ttl{Spring (2)}{distance between two positions}
+  \node[user](a) at (-.5,.45){$u$};\node[user](b) at (1.5,.45){$v$};
+  \draw[rpos](a)--++(.8,0);\draw[rpos](b)--++(-.8,0);
+  \node[anchor=west,font=\scriptsize] at (1.9,.45){$+$: towards 0.5};
+  \node[user](c) at (.2,-.45){$u$};\node[user](e) at (.8,-.45){$v$};
+  \draw[rneg](c)--++(-.8,0);\draw[rneg](e)--++(.8,0);
+  \node[anchor=west,font=\scriptsize] at (1.9,-.45){$-$: apart, up to 2};
+\end{scope}
+\begin{scope}[shift={(9.2,-3.3)}]\ttl{Gaps (5)}{time since the last visible rating}
+  \draw[flow](-.3,0)--(2.6,0);
+  \fill[inkc](.2,0)circle(3pt);\fill[inkc](.9,0)circle(3pt);
+  \node[draw=inkc,fill=white,inner sep=2pt] at (2.1,0){?};
+  \draw[decorate,decoration={brace,amplitude=4pt},draw=mutc](.92,.22)--(2.08,.22)node[midway,above=4pt,font=\scriptsize]{gap};
+\end{scope}
+\node[bx,align=flush center,text width=12.2cm] at (5.65,-4.85){All groups except the gaps are computed at three time scales ($\tau=1$ day, 5\% of the training span, no decay): $3\times43$ features. With the 5 gaps this gives 134.};
+\end{tikzpicture}

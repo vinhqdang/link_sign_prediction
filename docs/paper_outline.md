@@ -1,6 +1,6 @@
 # Paper outline
 
-The manuscript is in `paper/` (`main.tex`, sections, tables, figures). This outline replaces the earlier plan, in which the evaluation audit was the main contribution; `docs/paper_plan.md` keeps that plan for reference.
+The manuscript is in `paper/` (`stale-evidence.tex`, sections, tables, figures). This outline replaces the earlier plan, in which the evaluation audit was the main contribution; `docs/paper_plan.md` keeps that plan for reference.
 
 **Working title:** Predicting Trust from Stale Evidence: Observation Delay in Dynamic Signed Networks
 

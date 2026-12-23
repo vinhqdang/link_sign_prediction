@@ -1,0 +1,11 @@
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,fit,backgrounds}
+\definecolor{posc}{HTML}{257DE0}\definecolor{negc}{HTML}{D93A3B}
+\definecolor{inkc}{HTML}{191919}\definecolor{mutc}{HTML}{666666}\definecolor{palec}{HTML}{EEF1F5}
+\tikzset{
+  every picture/.style={font=\footnotesize,line width=.6pt,text=inkc},
+  flow/.style={-{Stealth[length=5pt]},draw=mutc,line width=.8pt},
+  rpos/.style={-{Stealth[length=4.5pt]},draw=posc,line width=1pt},
+  rneg/.style={-{Stealth[length=4.5pt]},draw=negc,line width=1pt,densely dashed},
+  user/.style={circle,draw=inkc,fill=white,inner sep=0pt,minimum size=12pt},
+  bx/.style={draw=mutc,fill=palec,rounded corners=2pt,align=center,inner sep=4pt},
+}

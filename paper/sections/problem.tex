@@ -7,7 +7,13 @@ A predictor in use may not have the complete record up to $t$, for instance beca
 \begin{equation}
   \mathcal{H}_d(t)=\{\,e_i : t_i+d<t\,\}.
 \end{equation}
-Events at the query's own timestamp are never visible, also when $d=0$. All of the content of a hidden event is hidden: its endpoints, its time and its sign. We also use a \emph{frozen} regime, in which $\mathcal{H}$ stops at the end of the training period and is never updated. In the frozen regime the effective delay grows as the query moves away from the training period.
+Events at the query's own timestamp are never visible, also when $d=0$. All of the content of a hidden event is hidden: its endpoints, its time and its sign. We also use a \emph{frozen} regime, in which $\mathcal{H}$ stops at the end of the training period and is never updated. In the frozen regime the effective delay grows as the query moves away from the training period. Figure~\ref{fig:problem} illustrates the setting.
+
+\begin{figure}[t]\centering
+\input{figures/problem_tikz}
+\caption{Observation delay for one stream of ratings (illustration). In the usual evaluation the predictor sees every rating before the query time $t$. With a delay $d$ it sees only ratings made before $t-d$. Here the hidden part contains a burst of negative ratings, which would be informative for the query.}\label{fig:problem}
+\Description{Two copies of a timeline. In the first all ratings before the query are visible. In the second the ratings of the last d time units, three of them negative, are hidden.}
+\end{figure}
 
 \subsection{Two costs of delay}\label{sec:theory}
 Let $H(\cdot)$ denote entropy, $I(\cdot;\cdot\mid\cdot)$ conditional mutual information and $\mathrm{KL}$ the Kullback--Leibler divergence. Let $\ell$ be the logarithmic loss, and let $X_d$ denote the visible history together with the query, where the query is a random event of the stream with sign $Y$. For a predictor $f$ let $R_d(f)=\E\,\ell(f(X_d),Y)$, and let $R_d^*=\min_f R_d(f)$ over all measurable predictors of $X_d$. The minimiser is the conditional distribution $p_d^*(\cdot\mid X_d)$. The first statement is standard; we give it to fix terms.

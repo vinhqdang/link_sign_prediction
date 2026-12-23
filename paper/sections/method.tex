@@ -1,9 +1,15 @@
 \section{\lag}\label{sec:method}
 
-\lag{} has two parts: causal signed features, that is, features computed only from events visible at the time of the query, for any observation delay, and a boosted tree ensemble trained on randomly delayed copies of those features.
+\lag{} has two parts: causal signed features, that is, features computed only from events visible at the time of the query, for any observation delay, and a boosted tree ensemble trained on randomly delayed copies of those features. Figure~\ref{fig:method} gives an overview.
+
+\begin{figure}[t]\centering
+\input{figures/method_tikz}
+\caption{Overview of \lag. (a) The features of every training event are computed once under each regime (delays in days; fr.: frozen). Dark cells show an example of the draw for one ensemble member: each event contributes exactly one version of its features, chosen with probabilities $\pi$. (b) Each of the eight members makes its own draw and fits boosted trees. (c) The raw scores are averaged and passed through the logistic function $\sigma$. At prediction time the features come from whatever history is visible.}\label{fig:method}
+\Description{Flow diagram: training events, a grid of events by six delay regimes with one highlighted cell per row, eight boosted-tree members, and their average. Below, the prediction path from query to probability.}
+\end{figure}
 
 \subsection{Causal signed features}
-The state is updated by one pass over the stream. To compute the features of a query at time $t$ under delay $d$, exactly the events in $\mathcal{H}_d(t)$ are applied to the state. An item last updated at $t_e$ is weighted by $\exp(-(t-t_e)/\tau)$. Five blocks are read from the state.
+The state is updated by one pass over the stream. To compute the features of a query at time $t$ under delay $d$, exactly the events in $\mathcal{H}_d(t)$ are applied to the state. An item last updated at $t_e$ is weighted by $\exp(-(t-t_e)/\tau)$. Five blocks are read from the state; together with the gap features described below they form six groups (Figure~\ref{fig:features}).
 
 \begin{description}
 \item[Counters (12).] Decayed numbers of positive and negative ratings given and received by $u$ and by $v$ (log-transformed), the smoothed share of positive ratings given by $u$ and received by $v$, and centred versions of the two shares.
@@ -13,7 +19,13 @@ The state is updated by one pass over the stream. To compute the features of a q
 \item[Spring (2).] The Euclidean distance between 16-dimensional node positions and its deviation from a reference length. A positive rating pulls the pair towards distance 0.5; a negative rating pushes it apart up to distance 2.
 \end{description}
 
-The last two blocks are updated as follows. All decay is towards zero with the time scale $\tau$. After a rating $y\in\{-1,+1\}$ from $u$ to $v$, with step sizes $\eta_s=\eta_x=0.1$,
+\begin{figure}[t]\centering
+\input{figures/features_tikz}
+\caption{The six groups of features for a query from $u$ to $v$. Solid blue arrows are positive ratings, dashed red arrows negative ones, and the dotted arrow is the query. In the spring panel the arrows show the usual direction in which a rating moves the two positions: a positive one towards distance 0.5, a negative one apart as long as they are closer than 2.}\label{fig:features}
+\Description{Six small diagrams: counters, pair, triads, status, spring and gaps.}
+\end{figure}
+
+The status and spring blocks are updated as follows. All decay is towards zero with the time scale $\tau$. After a rating $y\in\{-1,+1\}$ from $u$ to $v$, with step sizes $\eta_s=\eta_x=0.1$,
 \begin{align*}
 s_u&\leftarrow s_u+\eta_s\,(s_v-s_u-y), & s_v&\leftarrow s_v-\eta_s\,(s_v-s_u-y),\\
 x_u&\leftarrow x_u-\eta_x f\,\tfrac{x_u-x_v}{\rho}, & x_v&\leftarrow x_v+\eta_x f\,\tfrac{x_u-x_v}{\rho},

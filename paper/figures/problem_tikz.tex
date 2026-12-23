@@ -1,0 +1,21 @@
+\begin{tikzpicture}[x=1cm,y=1cm]
+% both rows show the same events; those after the visible part are hollow
+\newcommand{\evfull}[4]{\node[circle,fill=#3,text=white,inner sep=0pt,minimum size=11pt] at (#1,#2){#4};}
+\newcommand{\evhid}[4]{\node[circle,draw=#3,densely dotted,fill=white,text=#3,inner sep=0pt,minimum size=11pt] at (#1,#2){#4};}
+\fill[palec] (0,1.72) rectangle (9.4,2.48);
+\fill[palec] (0,-.38) rectangle (7.1,.38);
+\draw[densely dashed,draw=mutc] (9.4,2.6)--(9.4,-.6) node[below]{$t$};
+\foreach \y in {2.1,0}{\draw[flow] (0,\y)--(10.6,\y);
+  \foreach \x in {.5,1.4,3.1,4.4,5.3,6.6}{\evfull{\x}{\y}{posc}{$+$}}
+  \evfull{2.1}{\y}{negc}{$-$}
+  \node[draw=inkc,fill=white,inner sep=2.5pt] at (9.4,\y){?};
+  \node[anchor=west] at (10.6,\y){time};}
+\foreach \x in {7.7,8.2,8.7}{\evfull{\x}{2.1}{negc}{$-$}\evhid{\x}{0}{negc}{$-$}}
+\node[anchor=east,align=right] at (-.2,2.1){usual evaluation\\($d=0$)};
+\node[anchor=east,align=right] at (-.2,0){observation\\delay $d$};
+\draw[densely dashed,draw=mutc] (7.1,.5)--(7.1,-.6) node[below]{$t-d$};
+\draw[decorate,decoration={brace,amplitude=4pt},draw=mutc] (7.15,.45)--(9.2,.45) node[midway,above=4pt,fill=white,inner sep=1.5pt]{hidden from predictor};
+\node[anchor=south] at (4.7,2.5){visible history $\mathcal H_0(t)$};
+\node[anchor=south] at (3.5,.4){visible history $\mathcal H_d(t)$};
+\node[anchor=south] at (9.85,2.35){query};
+\end{tikzpicture}
