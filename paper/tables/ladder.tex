@@ -1,0 +1,46 @@
+\begin{table}[!ht]\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\caption{Feature ladder: test AUC by observation delay (days) of the model trained with random delays on growing sets of features (number of features in parentheses), three seeds.}\label{tab:ladder}
+\begin{tabular}{lrrrrrr}\toprule
+Model & 0 & 1 & 7 & 30 & 90 & frozen\\\midrule
+\multicolumn{7}{l}{\emph{Bitcoin-Alpha}}\\
+Counters (36) & 0.864 & 0.859 & 0.824 & 0.764 & 0.699 & \textbf{0.567}\\
++ pair (57) & 0.868 & 0.864 & 0.828 & 0.769 & 0.703 & \textbf{0.567}\\
++ gaps (62) & 0.868 & 0.863 & 0.829 & 0.774 & 0.709 & 0.547\\
++ triads (125) & 0.869 & 0.864 & 0.832 & 0.777 & \textbf{0.717} & 0.553\\
++ status (128) & 0.874 & 0.869 & 0.837 & 0.785 & \textbf{0.717} & 0.562\\
++ spring = \lag{} (134) & \textbf{0.878} & \textbf{0.873} & \textbf{0.842} & \textbf{0.786} & \textbf{0.717} & 0.558\\
+\midrule
+\multicolumn{7}{l}{\emph{Bitcoin-OTC}}\\
+Counters (36) & 0.927 & 0.863 & 0.843 & 0.820 & 0.775 & 0.564\\
++ pair (57) & 0.935 & 0.867 & 0.847 & 0.826 & 0.780 & 0.564\\
++ gaps (62) & 0.936 & 0.873 & 0.850 & 0.832 & 0.789 & 0.569\\
++ triads (125) & 0.940 & 0.880 & 0.858 & 0.836 & 0.795 & 0.572\\
++ status (128) & 0.940 & 0.881 & 0.862 & 0.843 & 0.799 & \textbf{0.593}\\
++ spring = \lag{} (134) & \textbf{0.941} & \textbf{0.884} & \textbf{0.866} & \textbf{0.851} & \textbf{0.810} & 0.580\\
+\midrule
+\multicolumn{7}{l}{\emph{Wiki-RfA}}\\
+Counters (36) & 0.905 & 0.804 & 0.729 & 0.722 & 0.713 & \textbf{0.589}\\
++ pair (57) & 0.905 & 0.806 & 0.732 & 0.725 & 0.716 & 0.587\\
++ gaps (62) & 0.905 & 0.806 & 0.732 & 0.724 & 0.714 & 0.572\\
++ triads (125) & 0.907 & 0.808 & 0.733 & 0.727 & 0.719 & 0.577\\
++ status (128) & 0.909 & 0.811 & 0.733 & 0.728 & 0.721 & 0.581\\
++ spring = \lag{} (134) & \textbf{0.911} & \textbf{0.813} & \textbf{0.736} & \textbf{0.731} & \textbf{0.725} & 0.581\\
+\midrule
+\multicolumn{7}{l}{\emph{Reddit}}\\
+Counters (36) & 0.793 & 0.788 & 0.786 & 0.782 & 0.777 & 0.748\\
++ pair (57) & 0.795 & 0.789 & \textbf{0.788} & \textbf{0.783} & 0.777 & 0.748\\
++ gaps (62) & 0.795 & 0.789 & \textbf{0.788} & \textbf{0.783} & \textbf{0.778} & \textbf{0.749}\\
++ triads (125) & \textbf{0.796} & \textbf{0.790} & \textbf{0.788} & 0.782 & 0.777 & 0.748\\
++ status (128) & 0.795 & 0.789 & \textbf{0.788} & 0.782 & 0.777 & 0.747\\
++ spring = \lag{} (134) & 0.795 & 0.789 & 0.787 & 0.781 & 0.777 & \textbf{0.749}\\
+\midrule
+\multicolumn{7}{l}{\emph{Epinions}}\\
+Counters (36) & 0.941 & 0.932 & 0.916 & 0.864 & 0.819 & 0.746\\
++ pair (57) & 0.949 & 0.940 & 0.923 & 0.870 & 0.822 & 0.749\\
++ gaps (62) & 0.949 & 0.941 & 0.924 & 0.870 & 0.823 & 0.754\\
++ triads (125) & 0.956 & 0.949 & 0.932 & 0.881 & 0.833 & 0.758\\
++ status (128) & 0.958 & 0.950 & \textbf{0.933} & 0.884 & 0.835 & 0.756\\
++ spring = \lag{} (134) & \textbf{0.959} & \textbf{0.951} & \textbf{0.933} & \textbf{0.886} & \textbf{0.837} & \textbf{0.759}\\
+\bottomrule
+\end{tabular}
+\end{table}

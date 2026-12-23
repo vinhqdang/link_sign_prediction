@@ -74,7 +74,7 @@ METRICS = ["auc", "macro_f1", "f1_neg", "ap_neg", "logloss", "auc_inductive", "a
 
 MODEL_LABEL = {
     "SEMBA": "SEMBA", "PolarDSN": "PolarDSN", "IDP-DSN": "IDP-DSN",
-    "SignDyG-reimpl": "SignDyG (reimpl.)", "SignDyG-reimpl-noPW": "SignDyG (reimpl., no class weight)", "SignDyG-published": "SignDyG (published)",
+    "SignDyG-reimpl": "SignDyG (reimpl.)", "SignDyG-reimpl-noPW": "SignDyG (reimpl., no class weight)", "SignDyG-reimpl-noPW-delay": "SignDyG-delay", "SignDyG-published": "SignDyG (published)",
     "TGN": "TGN (batch memory)", "TGN-timely": "TGN (timely memory)", "DyGFormer": "DyGFormer", "DyGFormer-delay": "DyGFormer-delay",
     "leskovec-static": "Degree+triad LR, frozen", "leskovec-refit": "Degree+triad LR, refitted",
     "leskovec-live": "Degree+triad LR", "LagBoost-D": "LagBoost-D",
@@ -93,14 +93,16 @@ FRESH_GROUPS = [
     ("This paper", ["FreshBoost", "LagBoost"]),
 ]
 SIGNDYG_PUBLISHED_AUC = {"bitcoin-alpha": 0.811, "bitcoin-otc": 0.896}
-DELAY_MODELS = ["TGN-timely", "DyGFormer", "DyGFormer-delay", "leskovec-live", "OptRep", "STEM-full",
+DELAY_MODELS = ["TGN-timely", "DyGFormer", "DyGFormer-delay", "SignDyG-reimpl-noPW",
+                "SignDyG-reimpl-noPW-delay", "leskovec-live", "OptRep", "STEM-full",
                 "STEM-N", "FreshLogit", "LagLogit", "FreshBoost", "LagBoost", "LagBoost-D",
                 "LagBoost-uniform", "LagBoost-matched"]
 METRICS_FRESH_MODELS = ["SignDyG-reimpl", "SignDyG-reimpl-noPW", "TGN", "TGN-timely", "DyGFormer", "STEM-full", "STEM-N", "FreshBoost",
                         "LagBoost"]
 ABLATION_GROUPS = ["counters", "pair", "triads", "status", "spring", "gaps"]
 STRONG_OTHERS_A = ["TGN", "TGN-timely", "DyGFormer", "SignDyG-reimpl", "SignDyG-reimpl-noPW", "STEM-full", "STEM-N"]
-FAMILY_D_OTHERS = ["DyGFormer", "TGN-timely", "leskovec-live", "STEM-full", "STEM-N", "LagLogit", "DyGFormer-delay"]
+FAMILY_D_OTHERS = ["DyGFormer", "TGN-timely", "leskovec-live", "STEM-full", "STEM-N", "LagLogit", "DyGFormer-delay",
+                   "SignDyG-reimpl-noPW", "SignDyG-reimpl-noPW-delay"]
 
 _LAG_RE = re.compile(r"^(?P<ds>[^_]+)_(?P<st>delay[a-z0-9]+)_(?P<model>.+)_s(?P<seed>\d+)\.npz$")
 _CUT_PREFIX = re.compile(r"^cut\d")
@@ -456,6 +458,7 @@ def _test_specs(sources: list, tests: dict, datasets: list) -> list:
             specs.append(("B", ds, st, "LagBoost", "FreshBoost"))
         for st in SIX:
             specs.append(("C", ds, st, "DyGFormer-delay", "DyGFormer"))
+            specs.append(("C", ds, st, "SignDyG-reimpl-noPW-delay", "SignDyG-reimpl-noPW"))
         for st in SIX:
             for m in FAMILY_D_OTHERS:
                 specs.append(("D", ds, st, "LagBoost", m))

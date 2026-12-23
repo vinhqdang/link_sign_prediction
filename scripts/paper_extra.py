@@ -62,24 +62,30 @@ def main():
           "Holm < .05:", sum(r.holm_p < .05 for r in rows))
     (ROOT / "paper" / "numbers_extra.tex").write_text("\n".join(out) + "\n")
 
-    L = [r"\begin{table}[t]\centering\small",
+    c = pd.read_csv(R / "drop_ci.csv")
+    g = pd.read_csv(R / "resampling.csv")
+    c = pd.concat([c, g[g.quantity == "lag-fresh"].assign(quantity="auc_recovered")])
+    c = c[c.scheme == "two-way"].set_index(["dataset", "quantity", "state"])
+    L = [r"\begin{table}[t]\centering\footnotesize\setlength{\tabcolsep}{3pt}",
          r"\caption{Loss caused by delay for a model trained on fresh histories, and the part that "
-         r"delay-randomised training recovers. Drop: \fresh{} at delay 0 minus \fresh{} at the "
+         r"delay-randomised training recovers, with 95\% bootstrap intervals (unadjusted). Drop: \fresh{} at delay 0 minus \fresh{} at the "
          r"given delay. Recovered: \lag{} minus \fresh{} at the given delay. For the log loss the "
-         r"signs are reversed, so that positive always means a loss or a recovery.}\label{tab:decomp}",
+         r"signs are reversed, so that positive always means a loss or a recovery. Computed on predictions averaged over "
+         r"seeds, so values can differ in the last digit from differences of the means in Table~\ref{tab:delay}.}\label{tab:decomp}",
          r"\begin{tabular}{llrrrrr}\toprule",
          r" & & \multicolumn{5}{c}{Observation delay (days)}\\\cmidrule(l){3-7}",
          r"Dataset & Quantity & 1 & 7 & 30 & 90 & frozen\\\midrule"]
     regs = ["delay1", "delay7", "delay30", "delay90", "delayfrozen"]
-    for ds in DS:
-        e = d[d.dataset == ds].set_index("regime")
-        for name, col in (("AUC drop", "auc_fresh_drop"), ("AUC recovered", "auc_recovered"),
-                          ("Log-loss increase", "logloss_fresh_drop"),
-                          ("Log-loss recovered", "logloss_recovered")):
-            first = LONG[ds] if name == "AUC drop" else ""
-            cells = [f"${e.loc[g, col]:.3f}$" if g in e.index else "--" for g in regs]
-            L.append(f"{first} & {name} & " + " & ".join(cells) + r"\\")
-        L.append(r"\midrule" if ds != "reddit-body" else r"\bottomrule")
+    names6 = {**LONG, "epinions-dated": "Epinions", "reddit-title": "Reddit titles"}
+    for ds, long in names6.items():
+        for name, q in (("AUC drop", "auc_drop"), ("AUC recovered", "auc_recovered"),
+                        ("Log-loss increase", "ll_drop"), ("Log-loss recovered", "ll_recovered")):
+            e = [c.loc[(ds, q, g)] if (ds, q, g) in c.index else None for g in regs]
+            L.append(f"{long if q == 'auc_drop' else ''} & {name} & "
+                     + " & ".join("--" if r is None else f"${r['diff']:.3f}$" for r in e) + r"\\")
+            L.append(" & & " + " & ".join("" if r is None else rf"\scriptsize[${r.ci_lo:.3f}$, ${r.ci_hi:.3f}$]" for r in e) + r"\\")
+        L.append(r"\midrule")
+    L[-1] = r"\bottomrule"
     L += [r"\end{tabular}", r"\end{table}"]
     (ROOT / "paper" / "tables" / "decomp.tex").write_text("\n".join(L) + "\n")
 

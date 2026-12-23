@@ -1,0 +1,17 @@
+\begin{table}[t]\centering\footnotesize\setlength{\tabcolsep}{3.2pt}
+\caption{Other arrival processes: test AUC of \fresh{} and \lag{} without retraining, three seeds. Random: every event has its own exponential delay with the given mean. Refresh: the history is updated once per period. Late negatives: only negative events are delayed.}\label{tab:arrival}
+\begin{tabular}{llrrrrrrrrrrrrr}\toprule
+ & & & \multicolumn{4}{c}{Random (mean, days)} & \multicolumn{4}{c}{Refresh (period, days)} & \multicolumn{4}{c}{Late negatives (days)}\\\cmidrule(lr){4-7}\cmidrule(lr){8-11}\cmidrule(l){12-15}
+Network & Model & 0 & 1 & 7 & 30 & 90 & 1 & 7 & 30 & 90 & 1 & 7 & 30 & 90\\\midrule
+Bitcoin-Alpha & \fresh & 0.874 & 0.871 & 0.855 & 0.817 & 0.791 & 0.874 & 0.849 & 0.809 & 0.734 & 0.866 & 0.835 & 0.788 & 0.759\\
+ & \lag & 0.878 & 0.875 & 0.862 & 0.830 & 0.814 & 0.878 & 0.853 & 0.826 & 0.770 & 0.870 & 0.841 & 0.798 & 0.772\\
+Bitcoin-OTC & \fresh & 0.941 & 0.870 & 0.853 & 0.826 & 0.792 & 0.872 & 0.853 & 0.820 & 0.774 & 0.902 & 0.883 & 0.873 & 0.853\\
+ & \lag & 0.941 & 0.880 & 0.872 & 0.861 & 0.841 & 0.884 & 0.876 & 0.859 & 0.838 & 0.905 & 0.885 & 0.875 & 0.856\\
+Wiki-RfA & \fresh & 0.911 & 0.864 & 0.817 & 0.771 & 0.738 & 0.842 & 0.758 & 0.716 & 0.703 & 0.817 & 0.795 & 0.788 & 0.774\\
+ & \lag & 0.911 & 0.864 & 0.821 & 0.782 & 0.753 & 0.847 & 0.774 & 0.741 & 0.733 & 0.823 & 0.796 & 0.789 & 0.774\\
+Reddit & \fresh & 0.795 & 0.789 & 0.787 & 0.783 & 0.776 & 0.790 & 0.787 & 0.785 & 0.781 & 0.790 & 0.788 & 0.784 & 0.778\\
+ & \lag & 0.795 & 0.790 & 0.787 & 0.784 & 0.778 & 0.790 & 0.788 & 0.786 & 0.782 & 0.790 & 0.788 & 0.784 & 0.779\\
+Epinions & \fresh & 0.958 & 0.956 & 0.948 & 0.927 & 0.914 & 0.958 & 0.939 & 0.912 & 0.891 & 0.954 & 0.937 & 0.893 & 0.872\\
+ & \lag & 0.959 & 0.957 & 0.949 & 0.928 & 0.916 & 0.959 & 0.939 & 0.911 & 0.892 & 0.955 & 0.937 & 0.895 & 0.875\\
+\bottomrule\end{tabular}
+\end{table}

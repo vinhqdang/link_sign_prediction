@@ -1,27 +1,61 @@
-\begin{table}[t]\centering\small
-\caption{Loss caused by delay for a model trained on fresh histories, and the part that delay-randomised training recovers. Drop: \fresh{} at delay 0 minus \fresh{} at the given delay. Recovered: \lag{} minus \fresh{} at the given delay. For the log loss the signs are reversed, so that positive always means a loss or a recovery.}\label{tab:decomp}
+\begin{table}[t]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Loss caused by delay for a model trained on fresh histories, and the part that delay-randomised training recovers, with 95\% bootstrap intervals (unadjusted). Drop: \fresh{} at delay 0 minus \fresh{} at the given delay. Recovered: \lag{} minus \fresh{} at the given delay. For the log loss the signs are reversed, so that positive always means a loss or a recovery. Computed on predictions averaged over seeds, so values can differ in the last digit from differences of the means in Table~\ref{tab:delay}.}\label{tab:decomp}
 \begin{tabular}{llrrrrr}\toprule
  & & \multicolumn{5}{c}{Observation delay (days)}\\\cmidrule(l){3-7}
 Dataset & Quantity & 1 & 7 & 30 & 90 & frozen\\\midrule
 Bitcoin-Alpha & AUC drop & $0.006$ & $0.045$ & $0.123$ & $0.198$ & $0.306$\\
- & AUC recovered & $0.005$ & $0.013$ & $0.033$ & $0.037$ & $-0.014$\\
+ & & \scriptsize[$-0.004$, $0.015$] & \scriptsize[$0.021$, $0.070$] & \scriptsize[$0.054$, $0.180$] & \scriptsize[$0.069$, $0.317$] & \scriptsize[$0.149$, $0.418$]\\
+ & AUC recovered & $0.005$ & $0.013$ & $0.033$ & $0.037$ & $-0.015$\\
+ & & \scriptsize[$-0.002$, $0.015$] & \scriptsize[$0.001$, $0.033$] & \scriptsize[$0.009$, $0.061$] & \scriptsize[$0.009$, $0.069$] & \scriptsize[$-0.041$, $0.011$]\\
  & Log-loss increase & $0.006$ & $0.041$ & $0.086$ & $0.129$ & $0.224$\\
- & Log-loss recovered & $0.003$ & $0.008$ & $0.015$ & $0.021$ & $0.036$\\
+ & & \scriptsize[$-0.003$, $0.017$] & \scriptsize[$0.017$, $0.072$] & \scriptsize[$0.027$, $0.172$] & \scriptsize[$0.030$, $0.286$] & \scriptsize[$0.078$, $0.445$]\\
+ & Log-loss recovered & $0.004$ & $0.009$ & $0.015$ & $0.022$ & $0.037$\\
+ & & \scriptsize[$-0.002$, $0.010$] & \scriptsize[$0.000$, $0.018$] & \scriptsize[$0.003$, $0.029$] & \scriptsize[$0.003$, $0.042$] & \scriptsize[$-0.004$, $0.087$]\\
 \midrule
-Bitcoin-OTC & AUC drop & $0.073$ & $0.107$ & $0.145$ & $0.229$ & $0.414$\\
- & AUC recovered & $0.016$ & $0.031$ & $0.054$ & $0.098$ & $0.055$\\
- & Log-loss increase & $0.081$ & $0.108$ & $0.130$ & $0.186$ & $0.330$\\
- & Log-loss recovered & $0.014$ & $0.024$ & $0.034$ & $0.058$ & $0.080$\\
+Bitcoin-OTC & AUC drop & $0.073$ & $0.107$ & $0.144$ & $0.229$ & $0.413$\\
+ & & \scriptsize[$0.046$, $0.107$] & \scriptsize[$0.070$, $0.154$] & \scriptsize[$0.099$, $0.203$] & \scriptsize[$0.172$, $0.296$] & \scriptsize[$0.305$, $0.505$]\\
+ & AUC recovered & $0.016$ & $0.032$ & $0.054$ & $0.099$ & $0.056$\\
+ & & \scriptsize[$0.005$, $0.030$] & \scriptsize[$0.012$, $0.056$] & \scriptsize[$0.026$, $0.090$] & \scriptsize[$0.058$, $0.140$] & \scriptsize[$-0.001$, $0.115$]\\
+ & Log-loss increase & $0.080$ & $0.108$ & $0.130$ & $0.185$ & $0.330$\\
+ & & \scriptsize[$0.053$, $0.114$] & \scriptsize[$0.074$, $0.148$] & \scriptsize[$0.093$, $0.172$] & \scriptsize[$0.128$, $0.253$] & \scriptsize[$0.214$, $0.469$]\\
+ & Log-loss recovered & $0.014$ & $0.024$ & $0.034$ & $0.058$ & $0.081$\\
+ & & \scriptsize[$0.003$, $0.028$] & \scriptsize[$0.008$, $0.042$] & \scriptsize[$0.014$, $0.055$] & \scriptsize[$0.027$, $0.091$] & \scriptsize[$0.030$, $0.137$]\\
 \midrule
-Wiki-RfA & AUC drop & $0.107$ & $0.205$ & $0.209$ & $0.217$ & $0.374$\\
+Wiki-RfA & AUC drop & $0.107$ & $0.205$ & $0.208$ & $0.217$ & $0.374$\\
+ & & \scriptsize[$0.093$, $0.122$] & \scriptsize[$0.178$, $0.233$] & \scriptsize[$0.181$, $0.238$] & \scriptsize[$0.188$, $0.247$] & \scriptsize[$0.335$, $0.412$]\\
  & AUC recovered & $0.009$ & $0.029$ & $0.029$ & $0.031$ & $0.043$\\
- & Log-loss increase & $0.132$ & $0.197$ & $0.199$ & $0.201$ & $0.240$\\
+ & & \scriptsize[$0.003$, $0.016$] & \scriptsize[$0.015$, $0.045$] & \scriptsize[$0.013$, $0.045$] & \scriptsize[$0.014$, $0.050$] & \scriptsize[$-0.005$, $0.091$]\\
+ & Log-loss increase & $0.132$ & $0.197$ & $0.198$ & $0.201$ & $0.240$\\
+ & & \scriptsize[$0.111$, $0.154$] & \scriptsize[$0.169$, $0.227$] & \scriptsize[$0.170$, $0.230$] & \scriptsize[$0.173$, $0.233$] & \scriptsize[$0.210$, $0.274$]\\
  & Log-loss recovered & $0.018$ & $0.032$ & $0.031$ & $0.031$ & $0.016$\\
+ & & \scriptsize[$0.010$, $0.028$] & \scriptsize[$0.018$, $0.048$] & \scriptsize[$0.017$, $0.048$] & \scriptsize[$0.015$, $0.049$] & \scriptsize[$-0.005$, $0.040$]\\
 \midrule
 Reddit & AUC drop & $0.007$ & $0.008$ & $0.014$ & $0.020$ & $0.049$\\
+ & & \scriptsize[$0.004$, $0.011$] & \scriptsize[$0.004$, $0.014$] & \scriptsize[$0.008$, $0.022$] & \scriptsize[$0.012$, $0.030$] & \scriptsize[$0.021$, $0.100$]\\
  & AUC recovered & $0.001$ & $0.001$ & $0.001$ & $0.001$ & $0.003$\\
+ & & \scriptsize[$-0.000$, $0.002$] & \scriptsize[$-0.000$, $0.002$] & \scriptsize[$-0.001$, $0.003$] & \scriptsize[$-0.001$, $0.004$] & \scriptsize[$0.000$, $0.006$]\\
  & Log-loss increase & $0.002$ & $0.003$ & $0.004$ & $0.006$ & $0.012$\\
+ & & \scriptsize[$0.001$, $0.003$] & \scriptsize[$0.002$, $0.004$] & \scriptsize[$0.002$, $0.006$] & \scriptsize[$0.004$, $0.008$] & \scriptsize[$0.006$, $0.023$]\\
  & Log-loss recovered & $0.000$ & $0.000$ & $0.000$ & $0.000$ & $0.001$\\
+ & & \scriptsize[$0.000$, $0.001$] & \scriptsize[$0.000$, $0.001$] & \scriptsize[$-0.000$, $0.001$] & \scriptsize[$-0.000$, $0.001$] & \scriptsize[$0.000$, $0.002$]\\
+\midrule
+Epinions & AUC drop & $0.008$ & $0.026$ & $0.073$ & $0.123$ & $0.209$\\
+ & & \scriptsize[$0.004$, $0.012$] & \scriptsize[$0.017$, $0.035$] & \scriptsize[$0.039$, $0.111$] & \scriptsize[$0.072$, $0.173$] & \scriptsize[$0.138$, $0.272$]\\
+ & AUC recovered & $0.001$ & $0.001$ & $0.000$ & $0.002$ & $0.008$\\
+ & & \scriptsize[$-0.000$, $0.001$] & \scriptsize[$0.000$, $0.003$] & \scriptsize[$-0.004$, $0.006$] & \scriptsize[$-0.006$, $0.010$] & \scriptsize[$0.003$, $0.014$]\\
+ & Log-loss increase & $0.017$ & $0.054$ & $0.118$ & $0.169$ & $0.233$\\
+ & & \scriptsize[$0.009$, $0.028$] & \scriptsize[$0.031$, $0.083$] & \scriptsize[$0.060$, $0.208$] & \scriptsize[$0.094$, $0.268$] & \scriptsize[$0.155$, $0.331$]\\
+ & Log-loss recovered & $0.001$ & $0.001$ & $0.000$ & $-0.001$ & $0.010$\\
+ & & \scriptsize[$-0.001$, $0.002$] & \scriptsize[$-0.003$, $0.004$] & \scriptsize[$-0.008$, $0.006$] & \scriptsize[$-0.009$, $0.006$] & \scriptsize[$0.005$, $0.015$]\\
+\midrule
+Reddit titles & AUC drop & $0.003$ & $0.005$ & $0.010$ & $0.019$ & $0.034$\\
+ & & \scriptsize[$0.001$, $0.005$] & \scriptsize[$0.002$, $0.007$] & \scriptsize[$0.006$, $0.015$] & \scriptsize[$0.012$, $0.028$] & \scriptsize[$0.023$, $0.047$]\\
+ & AUC recovered & $0.001$ & $0.001$ & $0.001$ & $0.003$ & $0.003$\\
+ & & \scriptsize[$-0.000$, $0.001$] & \scriptsize[$-0.000$, $0.001$] & \scriptsize[$0.000$, $0.002$] & \scriptsize[$0.001$, $0.005$] & \scriptsize[$0.000$, $0.005$]\\
+ & Log-loss increase & $0.001$ & $0.002$ & $0.005$ & $0.009$ & $0.021$\\
+ & & \scriptsize[$0.001$, $0.002$] & \scriptsize[$0.001$, $0.003$] & \scriptsize[$0.003$, $0.007$] & \scriptsize[$0.006$, $0.013$] & \scriptsize[$0.015$, $0.028$]\\
+ & Log-loss recovered & $0.000$ & $0.000$ & $0.001$ & $0.003$ & $0.008$\\
+ & & \scriptsize[$-0.000$, $0.001$] & \scriptsize[$0.000$, $0.001$] & \scriptsize[$0.000$, $0.001$] & \scriptsize[$0.001$, $0.004$] & \scriptsize[$0.005$, $0.010$]\\
 \bottomrule
 \end{tabular}
 \end{table}

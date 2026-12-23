@@ -119,7 +119,7 @@ def recover_figure(val):
             for k, (m, lab, col) in enumerate(bars):
                 ax.bar(i + 0.26 * (k - 1), val[ds, st, m] - f, 0.24, color=col, label=lab if i == 0 else None)
         ax.axhline(0, color=MUTED, lw=0.8)
-        ax.set_xticks(range(6), [n.replace("-", "-\n").replace(" ", "\n") for _, n in SIX_NETS], fontsize=7, color=INK)
+        ax.set_xticks(range(len(SIX_NETS)), [n.replace("-", "-\n").replace(" ", "\n") for _, n in SIX_NETS], fontsize=7, color=INK)
         ax.set_title(f"Delay of {title}", fontsize=8.5)
         _style(ax)
     axes[0].set_ylabel("AUC")
@@ -132,7 +132,7 @@ def recover_figure(val):
 def restore_figure(val):
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.3), sharey=True)
     for ax, st, title in zip(axes, ("delay1", "delay90"), ("1 day", "90 days")):
-        z = np.full((len(RESTORE), 6), np.nan)
+        z = np.full((len(RESTORE), len(SIX_NETS)), np.nan)
         for j, (ds, _) in enumerate(SIX_NETS):
             f, full = val[ds, st, "FreshBoost"], val[ds, "delay0", "FreshBoost"]
             for i, (m, _) in enumerate(RESTORE):
@@ -142,7 +142,7 @@ def restore_figure(val):
                 ax.text(j, i, f"{z[i, j]:.0f}".replace("-", "\u2212"), ha="center", va="center", fontsize=7.5,
                         color="white" if z[i, j] > 56 else INK)
         ax.imshow(z, cmap=CMAP, vmin=-100, vmax=100, aspect="auto")
-        ax.set_xticks(range(6), [f"{n.replace('-', '-' + chr(10)).replace(' ', chr(10))}\n({val[d, 'delay0', 'FreshBoost'] - val[d, st, 'FreshBoost']:.3f})"
+        ax.set_xticks(range(len(SIX_NETS)), [f"{n.replace('-', '-' + chr(10)).replace(' ', chr(10))}\n({val[d, 'delay0', 'FreshBoost'] - val[d, st, 'FreshBoost']:.3f})"
                                  for d, n in SIX_NETS], fontsize=6.6, color=INK)
         ax.set_yticks(range(len(RESTORE)), [n for _, n in RESTORE], color=INK)
         ax.set_xticks(np.arange(-0.5, 6), minor=True)
@@ -206,7 +206,7 @@ def main(argv):
     mac = []
 
     files = pred_files(main_dirs + ext)
-    with ProcessPoolExecutor(3) as ex:
+    with ProcessPoolExecutor(2) as ex:
         T = pd.DataFrame([r for o in ex.map(_clock_job, [(d, {k: v for k, v in files.items() if k[0] == d})
                                                          for d, _ in SIX_NETS]) for r in o])
     T["holm_p"] = holm(T["p"].to_numpy())
@@ -247,6 +247,41 @@ def main(argv):
             if st != "delay0":
                 lost = val[ds, "delay0", "FreshBoost"] - val[ds, st, "FreshBoost"]
                 mac.append(rf"\newcommand{{\clockShare{k}{WORD[st]}}}{{{100 * (val[ds, st, 'FreshBoost-cutoff'] - val[ds, st, 'FreshBoost']) / lost:.0f}}}")
+    com = lambda n, v: mac.append(rf"\newcommand{{\{n}}}{{{v}}}")  # noqa: E731
+    W = ("delay1", "delay7", "delay30", "delay90")
+    for ds, _ in SIX_NETS:
+        k = KEY[ds]
+        for st in ("delay1", "delay90"):
+            f, full = val[ds, st, "FreshBoost"], val[ds, "delay0", "FreshBoost"]
+            for m, a in (("src", "Src"), ("dst", "Dst"), ("pair", "Pair"), ("statusspring", "Stat")):
+                com(f"rest{a}{k}{WORD[st]}", f"{100 * (val[ds, st, f'Restore-{m}'] - f) / (full - f):.0f}".replace("-0", "0"))
+        f, full = val[ds, "delay90", "FreshBoost"], val[ds, "delay0", "FreshBoost"]
+        com(f"bothShare{k}", f"{100 * (val[ds, 'delay90', 'LagBoost-cutoff'] - f) / (full - f):.0f}")
+        com(f"nodecay{k}", f"{full - val[ds, 'delay0', 'FreshBoost-nodecay']:.3f}")
+        com(f"aucLagThree{k}Zero", f"{val[ds, 'delay0', 'LagBoost']:.3f}")
+        com(f"arrFresh{k}Zero", f"{full:.3f}")
+        com(f"arrFresh{k}NegOne", f"{val[ds, 'neg1', 'FreshBoost']:.3f}")
+        com(f"arrFresh{k}ConstOne", f"{val[ds, 'delay1', 'FreshBoost']:.3f}")
+    gain = {ds: val[ds, "delay0", "LagBoost"] - val[ds, "delay0", "Ladder1-counters"] for ds, _ in SIX_NETS}
+    com("ladderGainMin", f"{min(gain.values()):.3f}")
+    com("ladderGainMax", f"{max(gain.values()):.3f}")
+    small = T[(T.model_b == "FreshBoost") & T.state.isin(W) & ~T.dataset.str.startswith("bitcoin")]
+    com("clockSmallMax", f"{small['diff'].abs().max():.3f}")
+    for k, a in (("rand", "Rand"), ("refresh", "Refresh"), ("neg", "Neg")):
+        g3 = {(ds, d): val[ds, f"{k}{d}", "LagBoost"] - val[ds, f"{k}{d}", "FreshBoost"] for ds, _ in SIX_NETS for d in (7, 30, 90)}
+        print("arrival gain", k, {key: round(v, 4) for key, v in g3.items()})
+        com(f"arrGain{a}", f"{max(g3.values()):.3f}")
+    worst = min(val[ds, f"{k}{d}", "LagBoost"] - val[ds, f"{k}{d}", "FreshBoost"] for ds, _ in SIX_NETS
+                for k in ("rand", "refresh", "neg") for d in (7, 30, 90))
+    com("arrLossMax", f"{max(0.0, -worst):.3f}")
+    com("clockTests", len(T))
+    ni = pd.read_csv(ROOT / "results/lag/noninferiority.csv")
+    com("niWorst", f"${ni.lower_2_5.min():.4f}$")
+    Dl = x[x.model == "LagBoost-D"] if (x.model == "LagBoost-D").any() else load([d for d in dirs if Path(d).name.startswith("lagD_")])
+    Dm = Dl.groupby(["dataset", "state"]).auc.mean()
+    dd = {k: v - val[k[0], k[1], "LagBoost"] for k, v in Dm.items() if k[1] in STATES}
+    print("LagBoost-D minus LagBoost", {k: round(v, 4) for k, v in dd.items()})
+    com("lagDMax", f"{max(map(abs, dd.values())):.3f}")
     (ROOT / "paper/numbers_rev.tex").write_text("\n".join(mac) + "\n")
 
     C = calibration([d for d in dirs if Path(d).name.split("_")[0] in ("calib", "sdf", "sdd")])
