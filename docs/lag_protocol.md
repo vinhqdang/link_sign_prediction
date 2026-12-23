@@ -44,3 +44,30 @@ Written after all results above were known and before any result of this section
 9. **Cost.** Feature time, training time, inference time and peak memory, with the hardware stated.
 
 Audit made for this revision: for all six networks and all delays up to 90 days, no test query has its visibility cutoff before the end of the training part, so fitted parameters never use a training event that is still hidden at test time. The validation part does overlap: at 90 days, between 11 and 67% of the test queries have a cutoff before the end of validation. Early stopping and threshold selection on validation labels are therefore treated as made offline.
+
+## Second revision: validation availability and arrival realisations
+
+Fixed on 23 December 2026, before any of these runs. No configuration of LagBoost changes. All
+of it is a sensitivity analysis, planned after the main results were known.
+
+1. **Validation labels that have arrived (embargo).** For a delay of d = 90 days, model selection
+   may use only validation events with T < T[c2] - d, where T[c2] is the time of the first test
+   event. This is the strictest rule: every label used is visible to every test query. All six
+   validation parts keep at least 3,000 events.
+   - SignDyG (no class weight) and SignDyG-delay: Bitcoin-OTC seeds 0-2 and Wiki-RfA seed 1. One
+     training run keeps two checkpoints, one chosen on the whole validation part and one on the
+     embargoed part, each with its own patience of 20. The training steps are the same, so the
+     comparison is paired.
+   - CausalNN: early stopping on the embargoed part, four main networks, seeds 0-2.
+   - All models with stored validation predictions: macro-F1 threshold and Platt scaling
+     refitted on the embargoed part, at 90 days.
+   - Question: do the AUC at 90 days and the order of LagBoost, SignDyG, SignDyG-delay and
+     CausalNN change? Results are reported whatever they are.
+2. **Arrival realisations.** Random delays: five independent draws of the exponential vector
+   (the draw used so far and four new ones). Periodic refresh: five phases, k/5 of the period.
+   FreshBoost and LagBoost see the same realisation. All six networks, model seeds 0-2. Reported:
+   mean and standard deviation over realisations of the AUC difference, and a two-way bootstrap
+   interval for the difference averaged over realisations.
+3. **Resampling units** for the main comparisons (one-day loss, gain at 90 days, leads at delay 0)
+   go into one appendix table. In Wiki-RfA an election is a set of votes on one candidate, so
+   resampling candidates keeps every election whole.
