@@ -1,0 +1,27 @@
+\begin{table}[!ht]\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Selection on all validation labels against selection only on those that every test query can see, at a delay of 90 days. The selection concerns the checkpoint (AUC column; \fresh{} and \lag{} select none), the decision threshold and the recalibration. Means over seeds; superscript: number of seeds.}\label{tab:embargo}
+\begin{tabular}{lrrrrrr}\toprule
+ & \multicolumn{2}{c}{AUC} & \multicolumn{2}{c}{Macro-F1} & \multicolumn{2}{c}{Scaled log loss}\\\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+Model & all & visible & all & visible & all & visible\\\midrule
+\multicolumn{7}{l}{\emph{Bitcoin-Alpha}}\\
+CausalNN$^{3}$ & 0.719 & 0.719 & 0.655 & 0.655 & 0.394 & 0.393\\
+\fresh$^{3}$ & 0.676 & -- & 0.642 & 0.639 & 0.404 & 0.409\\
+\lag$^{3}$ & 0.717 & -- & 0.653 & 0.653 & 0.390 & 0.394\\
+\midrule
+\multicolumn{7}{l}{\emph{Bitcoin-OTC}}\\
+CausalNN$^{3}$ & 0.762 & 0.761 & 0.676 & 0.672 & 0.391 & 0.441\\
+\fresh$^{3}$ & 0.711 & -- & 0.461 & 0.457 & 0.423 & 0.478\\
+\lag$^{3}$ & 0.810 & -- & 0.686 & 0.675 & 0.394 & 0.475\\
+\midrule
+\multicolumn{7}{l}{\emph{Wiki-RfA}}\\
+CausalNN$^{3}$ & 0.699 & 0.699 & 0.634 & 0.634 & 0.490 & 0.490\\
+\fresh$^{3}$ & 0.694 & -- & 0.623 & 0.624 & 0.493 & 0.493\\
+\lag$^{3}$ & 0.725 & -- & 0.637 & 0.642 & 0.478 & 0.478\\
+\midrule
+\multicolumn{7}{l}{\emph{Reddit}}\\
+CausalNN$^{3}$ & 0.773 & 0.773 & 0.621 & 0.620 & 0.214 & 0.214\\
+\fresh$^{3}$ & 0.775 & -- & 0.617 & 0.612 & 0.214 & 0.214\\
+\lag$^{3}$ & 0.777 & -- & 0.619 & 0.618 & 0.214 & 0.214\\
+\bottomrule
+\end{tabular}
+\end{table}

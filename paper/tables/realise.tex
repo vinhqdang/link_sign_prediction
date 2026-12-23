@@ -1,0 +1,18 @@
+\begin{table}[!ht]\centering\footnotesize\setlength{\tabcolsep}{3pt}
+\caption{Gain of \lag{} over \fresh{} in AUC under random delays and periodic refresh, over five realisations (independent draws of all delays, or five phases of the refresh). Mean $\pm$ standard deviation over realisations of the difference of three-seed means; in brackets, the 95\% two-way bootstrap interval of the difference averaged over realisations (unadjusted).}\label{tab:realise}
+\begin{tabular}{llrrrr}\toprule
+Network & Process & 1 day & 7 days & 30 days & 90 days\\\midrule
+Bitcoin-Alpha & Random & $+0.004\pm0.001$ & $+0.007\pm0.001$ & $+0.013\pm0.003$ & $+0.023\pm0.001$\\
+ & & [$-0.002$, $+0.013$] & [$-0.000$, $+0.019$] & [$+0.002$, $+0.032$] & [$+0.008$, $+0.044$]\\
+ & Refresh & $+0.004\pm0.000$ & $+0.006\pm0.001$ & $+0.017\pm0.002$ & $+0.032\pm0.006$\\
+ & & [$-0.001$, $+0.013$] & [$-0.001$, $+0.017$] & [$+0.004$, $+0.037$] & [$+0.013$, $+0.056$]\\
+Bitcoin-OTC & Random & $+0.011\pm0.001$ & $+0.019\pm0.000$ & $+0.035\pm0.002$ & $+0.051\pm0.004$\\
+ & & [$+0.003$, $+0.022$] & [$+0.007$, $+0.033$] & [$+0.017$, $+0.059$] & [$+0.028$, $+0.081$]\\
+ & Refresh & $+0.011\pm0.002$ & $+0.021\pm0.002$ & $+0.037\pm0.002$ & $+0.063\pm0.004$\\
+ & & [$+0.002$, $+0.022$] & [$+0.008$, $+0.037$] & [$+0.019$, $+0.063$] & [$+0.037$, $+0.098$]\\
+Wiki-RfA & Random & $+0.001\pm0.000$ & $+0.005\pm0.000$ & $+0.010\pm0.001$ & $+0.016\pm0.001$\\
+ & & [$-0.002$, $+0.004$] & [$+0.000$, $+0.009$] & [$+0.002$, $+0.018$] & [$+0.005$, $+0.027$]\\
+ & Refresh & $+0.005\pm0.001$ & $+0.017\pm0.002$ & $+0.026\pm0.000$ & $+0.029\pm0.001$\\
+ & & [$+0.001$, $+0.010$] & [$+0.008$, $+0.027$] & [$+0.012$, $+0.039$] & [$+0.013$, $+0.044$]\\
+\bottomrule\end{tabular}
+\end{table}

@@ -93,6 +93,7 @@ def one(job):
             f, g = (st, "FreshBoost"), (st, "LagBoost")
             if st != "delay0":
                 drop.append(row("auc_drop", f0, f, A, point[f0] - point[f]) | {"state": st})
+                sens.append(row("drop", f0, f, A, point[f0] - point[f]) | {"state": st})
                 drop.append(row("ll_drop", f, f0, L, ll[f].mean() - ll[f0].mean()))
             drop.append(row("ll_recovered", f, g, L, ll[f].mean() - ll[g].mean()))
             sens.append(row("lag-fresh", g, f, A, point[g] - point[f]))

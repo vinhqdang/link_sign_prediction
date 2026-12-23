@@ -1,3 +1,51 @@
 \section{Additional results}
+The analyses in this appendix check the main results or add detail. Most were designed after the first test results of \lag{} were known (Section~\ref{sec:setup}).
+
+\subsection{Leads under delay}\label{app:long}
+Table~\ref{tab:long} compares \lag{} with the other models at 90 days and in the frozen regime.
+\input{tables/long}
+
+\subsection{Clock of the decay}\label{app:clock}
+Table~\ref{tab:clock} gives the AUC of the variants compared in Section~\ref{sec:clock}.
 \input{tables/clock}
+
+\input{sections/arrival}
+
+\input{sections/embargo}
+
+\subsection{Delays absent from training}\label{app:unseen}
+Table~\ref{tab:unseen} evaluates delays of 3, 14, 60 and 180 days, which are not among the finite delays of the training mixture. \lag{} keeps its advantage over \fresh{} at all of them. This alone does not show that it generalises to new delays, because the frozen snapshots used in training contain events of many ages. \lag-finite was trained without these snapshots and has seen only delays of 0, 1, 7, 30 and 90 days. It keeps the advantage as well, including at 180 days, which is outside its training range. On Reddit all these differences are at most 0.003.
+
+\input{tables/unseen}
+
+\subsection{Test period and resampling unit}\label{app:period}
+Table~\ref{tab:cuts} repeats the comparison on three other chronological cuts with the configuration unchanged. \lag{} has a higher AUC than \fresh{} in \cutsPos{} of the \cutsAll{} cells with delays from 1 to 90 days; the exceptions are three small losses for Bitcoin-Alpha at the 60\% cut and one below 0.001 for Reddit at the 80\% cut. At delay 0 the two differ by at most \cutsZeroMax. The advantage over the best of CausalLR and CausalNN at delay 0 is between \cutsLeadMin{} and \cutsLeadMax{} in all \cutsN{} cuts. The pattern is thus stable across periods of these networks, with the exception of Bitcoin-Alpha at the 60\% cut. As stated in Section~\ref{sec:setup}, these periods overlap the development data or the main test part. Independent evidence has to come from other networks.
+
+\input{tables/cuts}
+
+\input{sections/resample}
+
+\subsection{Ablation and nested feature sets}\label{app:ablation}
+Figure~\ref{fig:ablation} shows the effect of removing one feature block at a time. Counters are the most useful block at delays 0 and 1 on every network, and at all delays on Wiki-RfA and Reddit. On the Bitcoin networks their value falls with delay and turns negative: without them, \lag{} is better at 30 and 90 days on Bitcoin-Alpha and in the frozen regime on both. We report this observation but did not change the model after seeing it, because it comes from the test set. Averaged over the six regimes, no other block changes AUC by more than about 0.006, so the blocks are partly redundant. The explicit gap features, which we included as a proxy for the unobserved delay in Proposition~\ref{prop:mix}, contribute almost nothing. One possible reason is that decayed counters at three time scales already reflect staleness, since the ratio of the one-day count to the undecayed count falls as a history gets older.
+
+Equal mixing probabilities (\lag-uniform) give nearly the same results as our choice. They lose up to 0.004 AUC at delay 0 and are about equal elsewhere. The method is not sensitive to this parameter. For logistic regression, delay-randomised training (LagLogit) lowers AUC at delay 0 on three networks and helps at long delays on Bitcoin-OTC and Wiki-RfA. A linear model cannot make the weight of a count depend on its age, so it has to compromise between delays. Proposition~\ref{prop:mix} gives no guarantee for such a restricted class.
+
+Table~\ref{tab:ladder} builds the model up instead. With counters alone, \lag{} reaches \counterOnlyWikiZero{} on Wiki-RfA and \counterOnlyOtcZero{} on Bitcoin-OTC at delay 0, against \aucLagThreeWikiZero{} and \aucLagThreeOtcZero{} for the full model with the same seeds. Over the six networks the pair, gap, triad, status and spring features together add between \ladderGainMin{} and \ladderGainMax{} AUC at delay 0. Most of the accuracy therefore comes from causal counts of recent positive and negative ratings, and the structural features refine it.
+
+\begin{figure}[ht]\centering
+\includegraphics[width=.86\linewidth]{figures/ablation}
+\caption{Ablation: AUC of \lag{} minus AUC of the same model without one feature block, in units of 0.001 (three seeds). Blue: the block helps; orange: the model is better without it.}\label{fig:ablation}
+\Description{Four heat maps, blocks by delay. Counters are strongly positive at short delays and on Wiki-RfA and Reddit, and negative at long delays on the Bitcoin networks. All other blocks are close to zero.}
+\end{figure}
 \input{tables/ladder}
+
+\subsection{Other metrics and calibration}\label{app:calib}
+The log loss of the neural models in Table~\ref{tab:metrics} partly reflects how they were trained and not what they know. We fitted a two-parameter logistic recalibration (Platt scaling) to the validation predictions of each model under each regime and applied it to the test part (Table~\ref{tab:calib}). For SignDyG it lowers the log loss at delay 0 from \calRawSdgAlphaZero{} to \calSdgAlphaZero{} on Bitcoin-Alpha and from \calRawSdgOtcZero{} to \calSdgOtcZero{} on Bitcoin-OTC, still above the \calRawLagAlphaZero{} and \calRawLagOtcZero{} of \lag{} without recalibration. For \lag{} recalibration changes little, except on Bitcoin-OTC under delay, where it raises the log loss, at 90 days from \calRawLagOtcNinety{} to \calLagOtcNinety. There, 23\% of the ratings in the validation part are negative but only 14\% in the test part, so a calibration learned on one period does not carry over to the next. TGN and DyGFormer are not included because their validation predictions were not stored.
+
+\input{tables/metrics_fresh}
+\input{tables/calib}
+
+\subsection{Cost}\label{app:cost}
+Table~\ref{tab:cost} gives the cost. On one processor thread, \lag{} needs between \costLagMin{} and \costLagMax{} seconds for features and training. The features take about five to six times as long as for \fresh, one pass for each regime; the fit and the query time are the same. For comparison, training SignDyG took \costSdg{} minutes per run on Bitcoin-OTC on an NVIDIA T4 graphics processor that it shared with a second run. The hardware differs, so this shows orders of magnitude only.
+
+\input{tables/cost}

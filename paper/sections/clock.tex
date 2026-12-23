@@ -1,4 +1,4 @@
-\subsection{The clock of the decay}\label{sec:clock}
+\subsection{Exploratory: loss that is not missing information}\label{sec:clock}
 Section~\ref{sec:theory} shows that the choice of the time from which the decay is measured does not change what is visible. We therefore trained \fresh{} and \lag{} again with ages measured from the visibility cutoff (\emph{cutoff clock}), and also with undecayed features only. Figure~\ref{fig:recover} and Table~\ref{tab:clock} compare them.
 
 On Bitcoin-OTC the clock alone explains part of the loss. At 90 days \fresh{} with the cutoff clock scores \clockFOtcNinety{} AUC relative to \fresh{}, or \clockShareOtcNinety\% of what the delay costs, although both see the same events and neither was trained on delayed histories. No other change of clock is significant after Holm's correction over the \clockTests{} comparisons of this section (three pairs of models, six networks, five regimes). The estimate on Bitcoin-Alpha at 90 days is of the same size (\clockFAlphaNinety), but its interval includes zero. On Wiki-RfA, Epinions and the Reddit networks the clock changes AUC by at most \clockSmallMax{} at delays up to 90 days.
