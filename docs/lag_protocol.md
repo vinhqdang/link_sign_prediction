@@ -52,8 +52,8 @@ of it is a sensitivity analysis, planned after the main results were known.
 
 1. **Validation labels that have arrived (embargo).** For a delay of d = 90 days, model selection
    may use only validation events with T < T[c2] - d, where T[c2] is the time of the first test
-   event. This is the strictest rule: every label used is visible to every test query. All six
-   validation parts keep at least 3,000 events.
+   event. This is the strictest rule: every label used is visible to every test query. Bitcoin-Alpha
+   keeps 2,603 of its 3,628 validation events; every other network keeps more than 3,000.
    - SignDyG (no class weight) and SignDyG-delay: Bitcoin-OTC seeds 0-2 and Wiki-RfA seed 1. One
      training run keeps two checkpoints, one chosen on the whole validation part and one on the
      embargoed part, each with its own patience of 20. The training steps are the same, so the

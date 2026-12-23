@@ -1,5 +1,7 @@
-"""Tests for lsp.lag_ext: cutoff clock, arrival processes, late-tolerant updates, restoration."""
+"""Tests for lsp.lag_ext: cutoff clock, arrival processes, late-tolerant updates, restoration,
+realisations and the embargoed validation."""
 
+import argparse
 
 import numpy as np
 import pandas as pd
@@ -14,7 +16,7 @@ from lsp.stream import (NodeCounters, PairMemory, SignedSpring, SignedSpringRank
 from lsp.lag_ext import (LateGaps, LateNodeCounters, LatePairMemory, LateSignedSpring,
                          LateSignedSpringRank, LateTriadEvidence, arrival_times,
                          build_arrival_features, build_clock_features, clock_reference,
-                         refresh_limits, replay_arrivals)
+                         predict_realisation, refresh_limits, replay_arrivals)
 
 
 def make_stream(m: int = 300, n_nodes: int = 14, seed: int = 0):
@@ -322,3 +324,241 @@ def test_run_dataset_seed_writes_result_rows_and_predictions(tmp_path, monkeypat
     assert len(list((tmp_path / "o" / "preds_val").glob("*.npz"))) == 2 * len(lag_ext.ARRIVAL_STATES)
     assert list((tmp_path / "cache").glob("*arr__rand7.npy"))
     assert list((tmp_path / "cache").glob("*lag__delay0.npy"))
+
+
+# ---------------------------------------------------------------------------
+# Arrival realisations and the embargoed validation
+# ---------------------------------------------------------------------------
+
+def make_long_stream(m: int = 600, n_nodes: int = 14, seed: int = 1):
+    """Signed stream over 400 days (validation part about 60 days long)."""
+    rng = np.random.default_rng(seed)
+    times = np.sort(rng.integers(0, 1600, size=m)) * (6 * 3600)
+    src = rng.integers(0, n_nodes, size=m)
+    dst = (src + rng.integers(1, n_nodes, size=m)) % n_nodes
+    sign = np.where(rng.random(m) < 0.6, 1, -1)
+    df = pd.DataFrame({"src": src.astype(np.int64), "dst": dst.astype(np.int64),
+                       "sign": sign.astype(np.int64), "time": times.astype(np.int64)})
+    return df, n_nodes
+
+
+def _realise_ctx(df, n, c1, c2, nr, seeds=(0,)):
+    """The context of ``run_realise`` on a small stream (features computed in memory)."""
+    feats, _ = lag_ext.load_features("realise", df, n, c1, nr, "synth", None, None, 1)
+    lagm = {r: feats[("lag", r)] for r in REGIMES}
+    fitted = {}
+    for seed in seeds:
+        D = lag_ext._Data(df, n, c1, c2, nr, seed=seed, bags=2, n_trees=20)
+        fitted[seed] = (D, {"LagBoost": lag_ext.fit_mixture(D, lagm, lag.MIX_P),
+                            "FreshBoost": lag_ext.fit_mixture(D, lagm, lag.FRESH_P)})
+    return {"df": df, "n_nodes": n, "c1": c1, "c2": c2, "n": nr, "X0": lagm["delay0"],
+            "fitted": fitted, "cache_dir": None, "key": "synth"}
+
+
+def test_refresh_phase_zero_is_the_stream_start_snapshot():
+    df, _ = make_stream()
+    T = df["time"].to_numpy()
+    for days in (1, 7, 30):
+        P = days * DAY
+        snap = T[0] + ((T - T[0]) // P) * P
+        gstart = np.searchsorted(T, T, side="left")
+        old = np.minimum(np.searchsorted(T, snap, side="left"), gstart)
+        np.testing.assert_array_equal(refresh_limits(T, days), old)
+        np.testing.assert_array_equal(refresh_limits(T, days, phase=0), old)
+
+
+@pytest.mark.parametrize("days", [1, 7])
+def test_refresh_phases_see_exactly_the_events_before_the_last_snapshot(days):
+    df, _ = make_stream()
+    T = df["time"].to_numpy()
+    P = days * DAY
+    for k in range(lag_ext.REALISATIONS):
+        phase = k * P // lag_ext.REALISATIONS
+        lim = refresh_limits(T, days, phase=phase)
+        _check_limit(T, lim)
+        for e in range(len(T)):
+            # every snapshot T[0] + phase + j * P, j >= 0, that is not after the query
+            snaps = [T[0] + phase + j * P for j in range(0, (T[e] - T[0] - phase) // P + 2)]
+            last = max((s for s in snaps if s <= T[e]), default=None)
+            if last is None:
+                assert lim[e] == 0
+                continue
+            visible = T[:lim[e]]
+            assert np.all(visible < last) and np.all(T[lim[e]:] >= last)
+            assert lim[e] == min(int(np.sum(T < last)), int(np.searchsorted(T, T[e], "left")))
+
+
+def test_refresh_phase_must_lie_inside_the_period():
+    df, _ = make_stream()
+    T = df["time"].to_numpy()
+    with pytest.raises(ValueError):
+        refresh_limits(T, 1, phase=DAY)
+
+
+def test_realisation_draw_zero_is_the_arrival_vector_and_others_differ():
+    n = 50
+    np.testing.assert_array_equal(
+        lag_ext.realisation_exponential(0, n),
+        np.random.default_rng(lag_ext.ARRIVAL_SEED).exponential(1.0, size=n))
+    assert not np.allclose(lag_ext.realisation_exponential(1, n),
+                           lag_ext.realisation_exponential(0, n))
+    assert not np.allclose(lag_ext.realisation_exponential(2, n),
+                           lag_ext.realisation_exponential(1, n))
+
+
+def test_realisation_zero_matrices_equal_the_arrival_matrices():
+    df, n = make_stream()
+    feats, c1, c2, nr = _feats(df, n, "arrival")
+    for p in ("rand7", "refresh7"):
+        X = lag_ext.realisation_matrix(df, n, c1, p + "r0")
+        np.testing.assert_array_equal(X, feats[("arr", p)])
+
+
+def test_realisations_differ_and_bad_names_are_rejected():
+    df, n = make_stream()
+    c1, _, nr = _cut(df)
+    a = lag_ext.realisation_matrix(df, n, c1, "rand7r1")
+    b = lag_ext.realisation_matrix(df, n, c1, "rand7r2")
+    assert a.shape == b.shape and not np.array_equal(a, b)
+    a = lag_ext.realisation_matrix(df, n, c1, "refresh7r1")
+    b = lag_ext.realisation_matrix(df, n, c1, "refresh7r3")
+    assert a.shape == (nr, a.shape[1]) and not np.array_equal(a, b)
+    with pytest.raises(ValueError):
+        lag_ext.realisation_matrix(df, n, c1, "rand7")
+    with pytest.raises(ValueError):
+        lag_ext.realisation_matrix(df, n, c1, f"rand7r{lag_ext.REALISATIONS}")
+
+
+def test_realise_draw_zero_reproduces_the_arrival_predictions():
+    df, n = make_stream()
+    feats, c1, c2, nr = _feats(df, n, "arrival")
+    exp_preds = lag_ext.exp_arrival(_D(df, n, c1, c2, nr), feats)
+    ctx = _realise_ctx(df, n, c1, c2, nr)
+    for state in ("rand7", "refresh7"):
+        for model in ("LagBoost", "FreshBoost"):
+            ref = [p for p in exp_preds if p[0] == state and p[1] == model][0]
+            got = [p for p in predict_realisation(state + "r0", ctx) if p[1] == model][0]
+            np.testing.assert_array_equal(got[2], ref[2])
+            np.testing.assert_array_equal(got[3], ref[3])
+
+
+def test_both_models_are_evaluated_on_one_realisation_matrix(monkeypatch):
+    df, n = make_stream()
+    c1, c2, nr = _cut(df)
+    ctx = _realise_ctx(df, n, c1, c2, nr, seeds=(0, 1))
+    calls = []
+    real = lag_ext.realisation_matrix
+
+    def counting(*args, **kw):
+        calls.append(args[3])  # the state, passed positionally
+        return real(*args, **kw)
+
+    monkeypatch.setattr(lag_ext, "realisation_matrix", counting)
+    res = predict_realisation("rand30r3", ctx)
+    assert calls == ["rand30r3"]
+    assert sorted((s, m) for s, m, *_ in res) == [
+        (0, "FreshBoost"), (0, "LagBoost"), (1, "FreshBoost"), (1, "LagBoost")]
+    lb = [r for r in res if r[0] == 0 and r[1] == "LagBoost"][0]
+    fb = [r for r in res if r[0] == 0 and r[1] == "FreshBoost"][0]
+    assert not np.array_equal(lb[3], fb[3])  # different models, same rows
+
+
+def test_run_realise_writes_rows_predictions_and_no_realisation_cache(tmp_path, monkeypatch):
+    from lsp import run_stream
+    monkeypatch.setattr(run_stream, "macro_f1_threshold", lambda y, p: 0.5)
+    df, n = make_stream()
+    rows = lag_ext.run_realise("synth", df, n, [0, 1], tmp_path / "o",
+                               cache_dir=tmp_path / "cache", save_preds=True, jobs=1,
+                               bags=2, n_trees=20)
+    assert {r["state"] for r in rows} == set(lag_ext.REALISE_STATES)
+    assert {r["model"] for r in rows} == {"LagBoost", "FreshBoost"}
+    assert set(rows[0]) == set(run_stream.RESULT_COLUMNS)
+    assert len(list((tmp_path / "o" / "preds_val").glob("*.npz"))) == \
+        2 * 2 * len(lag_ext.REALISE_STATES)
+    assert not list((tmp_path / "cache").glob("*__arr__*"))
+
+
+def test_run_realise_with_workers_equals_sequential(tmp_path, monkeypatch):
+    from lsp import run_stream
+    monkeypatch.setattr(run_stream, "macro_f1_threshold", lambda y, p: 0.5)
+    df, n = make_stream()
+    seq = lag_ext.run_realise("synth", df, n, [0], tmp_path / "a", jobs=1, bags=2, n_trees=20)
+    par = lag_ext.run_realise("synth", df, n, [0], tmp_path / "b", jobs=2, bags=2, n_trees=20)
+    key = ["state", "model", "subset"]
+    a = pd.DataFrame(seq)[key + ["auc"]].sort_values(key).reset_index(drop=True)
+    b = pd.DataFrame(par)[key + ["auc"]].sort_values(key).reset_index(drop=True)
+    pd.testing.assert_frame_equal(a, b)
+
+
+def test_embargo_mask_keeps_validation_rows_before_the_test_cut_minus_the_delay():
+    df, _ = make_long_stream()
+    T = df["time"].to_numpy(np.int64)
+    c1, c2, _ = _cut(df)
+    mask = lag_ext.embargo_mask(T, c1, c2, days=30)
+    assert len(mask) == c2 - c1 and 0 < mask.sum() < c2 - c1
+    np.testing.assert_array_equal(mask, T[c1:c2] < T[c2] - 30 * DAY)
+    assert lag_ext.EMBARGO_DAYS == 90 and lag_ext.EMBARGO_STATES == ("delay0", "delay90")
+
+
+def _stemn_feats(df, n, c1, days):
+    hp = dict(lag.DEFAULT_BASE_HP)
+    feats = {}
+    for r in ("delay0", f"delay{days}"):
+        X, _ = lag._feature_job({"kind": "stemn", "regime": r, "df": df, "n_nodes": n,
+                                 "c1": c1, "seed": 0, "hp": hp, "cache": None})
+        feats[("stemn", r)] = X
+    return feats
+
+
+def test_embargoed_early_stopping_ignores_the_labels_it_excludes():
+    df, n = make_long_stream()
+    c1, c2, nr = _cut(df)
+    T = df["time"].to_numpy(np.int64)
+    y = (df["sign"].to_numpy() > 0).astype(np.int64)
+    feats = _stemn_feats(df, nr, c1, 30)
+    mask = lag_ext.embargo_mask(T, c1, c2, days=30)
+    hp = dict(lag.DEFAULT_BASE_HP)
+
+    def run(labels, es):
+        out = []
+        lag._run_stemn("STEM-N", feats, labels, c1, c2, nr, 0, ["delay0", "delay30"], hp,
+                       "test", lambda r, pv, pt, fs, h: out.append((r, pv, pt)), es_mask=es)
+        return out
+
+    base = run(y, mask)
+    flipped_out = y.copy()
+    idx_out = c1 + np.flatnonzero(~mask)  # validation labels that have not arrived
+    flipped_out[idx_out] = 1 - flipped_out[idx_out]
+    for (r1, pv1, pt1), (r2, pv2, pt2) in zip(base, run(flipped_out, mask)):
+        assert r1 == r2
+        np.testing.assert_array_equal(pv1, pv2)
+        np.testing.assert_array_equal(pt1, pt2)
+    flipped_in = y.copy()
+    idx_in = c1 + np.flatnonzero(mask)
+    flipped_in[idx_in] = 1 - flipped_in[idx_in]
+    assert not np.array_equal(base[0][1], run(flipped_in, mask)[0][1])
+
+
+def test_embargo_all_rows_option_is_the_lag_path(tmp_path, monkeypatch):
+    from lsp import run_stream
+    monkeypatch.setattr(run_stream, "macro_f1_threshold", lambda y, p: 0.5)
+    df, n = make_long_stream()
+    args = argparse.Namespace(train_frac=0.7, val_frac=0.15, test_frac=None, dev=False, bags=2,
+                              n_trees=20, jobs=1, save_preds=False,
+                              stem_params_dir=str(tmp_path / "no_stem"))
+    ref = lag.run_dataset_seed("synth", df, n, 0, ["STEM-N"], ["delay0", "delay30"], args,
+                               tmp_path / "ref")
+    rows = lag_ext.run_embargo("synth", df, n, 0, tmp_path / "ext", days=30,
+                               stem_dir=tmp_path / "no_stem")
+    keep = ["model", "state", "subset", "auc", "macro_f1", "threshold", "n"]
+    std = [{k: r[k] for k in keep} for r in rows if r["model"] == "STEM-N"]
+    lagrows = [{k: r[k] for k in keep} for r in ref]
+    assert len(std) > 0
+    pd.testing.assert_frame_equal(pd.DataFrame(std), pd.DataFrame(lagrows))
+    emb = [r for r in rows if r["model"] == "STEM-N-emb30"]
+    assert {r["state"] for r in emb} == {"delay0", "delay30"}
+    assert all(r["val_used_for_es"] for r in rows)  # both stop on validation labels
+    assert all('"embargo_days": 30' in r["hyperparams"] for r in emb)
+    assert all('"embargo_days"' not in r["hyperparams"] for r in rows if r["model"] == "STEM-N")
+    assert any(r["auc"] != s["auc"] for r in emb for s in std
+               if (r["state"], r["subset"]) == (s["state"], s["subset"]))

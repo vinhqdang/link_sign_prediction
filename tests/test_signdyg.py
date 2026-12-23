@@ -1,6 +1,7 @@
 """Tests for lsp.signdyg: brute-force checks of Eqs. 1-4 and 7-10, strict-before causality, and a
 CPU end-to-end run on the synthetic dataset."""
 
+import json
 import shutil
 from types import SimpleNamespace
 
@@ -487,10 +488,11 @@ def _frame(rows):
                                             if "fit" in c or c.endswith("_s")], errors="ignore")
 
 
-@pytest.mark.parametrize("mixed", [False, True])
-def test_resumed_run_equals_uninterrupted_run(tmp_path, monkeypatch, mixed):
+@pytest.mark.parametrize("mixed,embargo", [(False, None), (True, None), (False, 1.0), (True, 1.0)])
+def test_resumed_run_equals_uninterrupted_run(tmp_path, monkeypatch, mixed, embargo):
     torch.set_num_threads(1)
     df, n, split, g, store, load_regime, args = _run_setup(mixed)
+    args.val_embargo = embargo
     ctx = dg.make_ctx(df, n, split, 0, 0.0)
     nv = 6 if mixed else 1
     name = sd.model_name(True, True) + ("-delay" if mixed else "")
@@ -600,3 +602,80 @@ def test_cli_eval_only_loads_other_regimes_and_keeps_the_plain_name(tmp_path, mo
     assert set(res["model"]) == {"SignDyG-reimpl"}
     assert set(res["state"]) == {"stream", "delay0", "delayfrozen"}
     assert not any(p.name.startswith("ckpt_") and "delay" in p.name for p in out.iterdir())
+
+
+# ---------------------------------------------------------------------------
+# --val-embargo: a second checkpoint selection on the validation rows far from the test start
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("mixed", [False, True])
+@pytest.mark.parametrize("patience", [20, 1])
+def test_standard_selection_is_unchanged_by_the_embargo(tmp_path, mixed, patience):
+    torch.set_num_threads(1)
+    df, n, split, g, store, load_regime, args = _run_setup(mixed)
+    args.patience = patience
+    ctx = dg.make_ctx(df, n, split, 0, 0.0)
+    out_off, out_on = tmp_path / "off", tmp_path / "on"
+    out_off.mkdir()
+    out_on.mkdir()
+    rows_off = sd.run_model("daily", store, g, ctx, split, 0, args, "cpu", out_off, 0.0,
+                            load_regime)
+    on_args = SimpleNamespace(**{**vars(args), "val_embargo": 1.0})
+    rows_on = sd.run_model("daily", store, g, ctx, split, 0, on_args, "cpu", out_on, 0.0,
+                           load_regime)
+    std_on = [r for r in rows_on if not r["model"].endswith("-emb1")]
+    emb_on = [r for r in rows_on if r["model"].endswith("-emb1")]
+    assert emb_on and len(std_on) == len(rows_off)
+    pd.testing.assert_frame_equal(_frame(rows_off), _frame(std_on))
+    for sub in ("preds", "preds_val"):
+        files_off = sorted(p.name for p in (out_off / sub).glob("*.npz"))
+        assert files_off
+        assert files_off == sorted(p.name for p in (out_on / sub).glob("*.npz")
+                                   if "-emb1" not in p.name)
+        for f in files_off:
+            with np.load(out_off / sub / f) as za, np.load(out_on / sub / f) as zb:
+                for k in za.files:
+                    np.testing.assert_array_equal(za[k], zb[k], err_msg=f"{sub}/{f}/{k}")
+
+
+@pytest.mark.parametrize("mixed", [False, True])
+def test_embargoed_rows_exist_for_every_eval_regime(tmp_path, mixed):
+    torch.set_num_threads(1)
+    df, n, split, g, store, load_regime, args = _run_setup(mixed)
+    args.val_embargo = 1.0
+    ctx = dg.make_ctx(df, n, split, 0, 0.0)
+    out = tmp_path / "o"
+    out.mkdir()
+    rows = sd.run_model("daily", store, g, ctx, split, 0, args, "cpu", out, 0.0, load_regime)
+    name = sd.model_name(True, True) + ("-delay" if mixed else "") + "-emb1"
+    emb = [r for r in rows if r["model"] == name]
+    assert {r["state"] for r in emb} == {"stream", *args.eval_names}
+    for st in {r["state"] for r in emb}:
+        assert (out / "preds" / f"daily_{st}_{name}_s0.npz").exists()
+        assert (out / "preds_val" / f"daily_{st}_{name}_s0.npz").exists()
+    hyper = json.loads(emb[0]["hyperparams"])
+    assert hyper["val_embargo_days"] == 1.0 and hyper["val_embargo_rows"] > 0
+    assert hyper["backbone"] == name
+    std = json.loads([r for r in rows if r["model"] != name][0]["hyperparams"])
+    assert "val_embargo_days" not in std
+
+
+def test_embargo_mask_excludes_rows_at_or_after_the_cutoff():
+    from lsp import lag
+    day = float(lag.DAY)
+    # validation rows 2, 3, 4 at days 2, 3, 4; the first test row (c2 = 5) is at day 5
+    times = np.arange(7, dtype=np.float64) * day
+    np.testing.assert_array_equal(sd.embargo_mask(times, 2, 5, 2.0), [True, False, False])
+    np.testing.assert_array_equal(sd.embargo_mask(times, 2, 5, 1.5), [True, True, False])
+    np.testing.assert_array_equal(sd.embargo_mask(times, 2, 5, 0.0), [True, True, True])
+
+
+def test_embargo_without_rows_or_with_one_sign_raises(tmp_path):
+    torch.set_num_threads(1)
+    df, n, split, g, store, load_regime, args = _run_setup(False)
+    args.val_embargo = 1000.0  # no validation row lies that long before the test start
+    ctx = dg.make_ctx(df, n, split, 0, 0.0)
+    out = tmp_path / "o"
+    out.mkdir()
+    with pytest.raises(ValueError, match="empty or hold one sign"):
+        sd.run_model("daily", store, g, ctx, split, 0, args, "cpu", out, 0.0, load_regime)

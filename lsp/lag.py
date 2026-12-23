@@ -865,20 +865,23 @@ def _run_base(model, feats, y01, c1, c2, n, seed, eval_regimes, stem_hp, stem_so
         emit(r, _nonempty(pred, X[c1:c2]), _nonempty(pred, X[c2:n]), fit_s, hyper)
 
 
-def _run_stemn(model, feats, y01, c1, c2, n, seed, eval_regimes, stem_hp, stem_source, emit):
+def _run_stemn(model, feats, y01, c1, c2, n, seed, eval_regimes, stem_hp, stem_source, emit,
+               es_mask=None):
     """STEM-N as ``run_stream._fit_stem_n``: the STEM-const offset and the residual network are
     fitted on the delay0 inputs (early stopping on the delay0 validation rows). The fixed
     model is then applied to the inputs of each regime, whose spring positions and features
-    use the regime's visibility limit."""
+    use the regime's visibility limit. ``es_mask`` (optional, boolean over the validation rows
+    c1..c2) keeps only the marked validation rows for early stopping; None uses all of them."""
     names = base_feature_names()
     nb = len(names)
     core = feature_index(names, CORE_FEATURES)
     X0 = feats[("stemn", "delay0")]
+    va = slice(c1, c2) if es_mask is None else np.flatnonzero(np.asarray(es_mask, bool)) + c1
     t0 = time.perf_counter()
     sc = STEMConst(seed=seed).fit(X0[:c1, :nb][:, core], y01[:c1])
     offset0 = sc.logit_std(X0[:, :nb][:, core])
     net = STEMNeural(seed=seed)
-    net.fit(X0[:c1], offset0[:c1], y01[:c1], X0[c1:c2], offset0[c1:c2], y01[c1:c2])
+    net.fit(X0[:c1], offset0[:c1], y01[:c1], X0[va], offset0[va], y01[va])
     fit_s = time.perf_counter() - t0
     hyper = {"features": "stemn", "trained_on": "delay0", **stem_hp, "hp_source": stem_source}
     for r in eval_regimes:

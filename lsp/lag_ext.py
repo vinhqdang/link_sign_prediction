@@ -10,7 +10,13 @@ and mixture weights of ``lsp.lag``:
   delay-0 values (no retraining);
 * ``arrival``: LagBoost and FreshBoost, fitted by ``lsp.lag``, evaluated when events arrive
   at other times (random delays, late negatives, periodic refresh);
-* ``cost``: feature, training and inference time and peak memory, one fresh process per job.
+* ``cost``: feature, training and inference time and peak memory, one fresh process per job;
+* ``realise``: LagBoost and FreshBoost, fitted once per seed, evaluated on five realisations of
+  each arrival process (random delays with draws k = 0..4, periodic refresh with phases k/5 of
+  the period). Realisation matrices are computed one at a time and not kept on disk;
+* ``embargo``: CausalNN (STEM-N) with early stopping on all validation rows (``STEM-N``) and on
+  the validation rows whose time is before the first test time minus 90 days
+  (``STEM-N-emb90``), at delay 0 and 90 days.
 
     python -m lsp.lag_ext --dataset bitcoin-alpha --seeds 0 --exp clock --out DIR \\
         --cache DIR --save-preds --jobs 2
@@ -28,9 +34,11 @@ import os
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 import argparse  # noqa: E402
+import gc  # noqa: E402
 import json  # noqa: E402
 import logging  # noqa: E402
 import math  # noqa: E402
+import multiprocessing  # noqa: E402
 import re  # noqa: E402
 import subprocess  # noqa: E402
 import sys  # noqa: E402
@@ -56,7 +64,7 @@ from .temporal import ColumnLogistic  # noqa: E402
 LOG = logging.getLogger("lsp.lag_ext")
 ROOT = Path(__file__).resolve().parents[1]
 
-EXPERIMENTS = ("clock", "ladder", "restore", "arrival", "cost")
+EXPERIMENTS = ("clock", "ladder", "restore", "arrival", "cost", "realise", "embargo")
 COST_MODELS = ("FreshBoost", "LagBoost", "CausalLR")
 CLOCK_MODELS = ("FreshBoost-cutoff", "LagBoost-cutoff", "LagBoost-cutoff-D", "FreshBoost-nodecay",
                 "LagBoost-nodecay")
@@ -82,6 +90,15 @@ ARRIVAL_PROCESSES = tuple(f"{k}{d}" for k in ("rand", "neg", "refresh") for d in
 ARRIVAL_SEED = 12345
 ARRIVAL_STATES = ("delay0",) + ARRIVAL_PROCESSES
 _ARRIVAL_RE = re.compile(r"(rand|neg|refresh)(\d+)$")
+REALISATIONS = 5  # k = 0..4: draw k of the random delays, phase k * period / 5 of the refresh
+REALISE_STATES = ("delay0",) + tuple(
+    f"{kind}{d}r{k}" for kind in ("rand", "refresh") for d in ARRIVAL_DAYS
+    for k in range(REALISATIONS))
+_REALISE_RE = re.compile(r"(rand|refresh)(\d+)r(\d+)")
+EMBARGO_DAYS = 90
+EMBARGO_STATES = ("delay0", "delay90")
+# Set in the parent before the worker pool is forked (``predict_realisation`` reads it there).
+_REALISE_CTX: dict | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -413,15 +430,21 @@ def build_arrival_features(df: pd.DataFrame, n_nodes: int, c1: int, arrival, row
     return X, lag_feature_names()
 
 
-def refresh_limits(T, days: int) -> np.ndarray:
-    """Periodic refresh: the state is the snapshot at s = T[0] + floor((t - T[0]) / P) * P, so
-    an event is visible to a query at t when its time is below s (prefix limits, capped at the
-    timestamp-group start of the query)."""
+def refresh_limits(T, days: int, phase: int = 0) -> np.ndarray:
+    """Periodic refresh: snapshots at T[0] + phase + j * P (j = 0, 1, ...), P = days. A query at
+    t sees the snapshot s of the latest j with s <= t, and an event is visible when its time is
+    below s (prefix limits, capped at the timestamp-group start of the query). Before the first
+    snapshot, T[0] + phase, nothing is visible. phase 0 is the snapshot at the stream start."""
     T = np.asarray(T, dtype=np.int64)
     P = int(days) * DAY
-    snap = T[0] + ((T - T[0]) // P) * P
+    phase = int(phase)
+    if not 0 <= phase < P:
+        raise ValueError("phase must lie in [0, period)")
+    rel = T - T[0] - phase
+    snap = T[0] + phase + (rel // P) * P
     gstart = np.searchsorted(T, T, side="left")
-    return np.minimum(np.searchsorted(T, snap, side="left"), gstart).astype(np.int64)
+    lim = np.minimum(np.searchsorted(T, snap, side="left"), gstart)
+    return np.where(rel >= 0, lim, 0).astype(np.int64)
 
 
 def arrival_times(process: str, T, sign, E) -> np.ndarray:
@@ -438,6 +461,40 @@ def arrival_times(process: str, T, sign, E) -> np.ndarray:
     else:
         D = np.where(np.asarray(sign) < 0, d * DAY, 0).astype(np.int64)
     return T + D
+
+
+def realisation_exponential(k: int, n: int) -> np.ndarray:
+    """Exponential vector of random-delay realisation k: draw 0 is the vector of ``arrival``."""
+    if k == 0:
+        return np.random.default_rng(ARRIVAL_SEED).exponential(1.0, size=n)
+    return np.random.default_rng([ARRIVAL_SEED, k]).exponential(1.0, size=n)
+
+
+def realisation_matrix(df: pd.DataFrame, n_nodes: int, c1: int, state: str, cache_dir=None,
+                       key: str | None = None) -> np.ndarray:
+    """Feature matrix of one arrival realisation ``<rand|refresh><d>r<k>``. Random delays give
+    rows c1..n (``build_arrival_features``); refresh gives all n rows (``build_lag_features``
+    with the phase-k limits). Draw 0 and phase 0 are read from the ``arr`` cache of ``arrival``
+    when that file exists; nothing else is written to disk."""
+    m = _REALISE_RE.fullmatch(state)
+    if m is None:
+        raise ValueError(f"not an arrival realisation: {state!r}")
+    kind, d, k = m.group(1), int(m.group(2)), int(m.group(3))
+    if k >= REALISATIONS:
+        raise ValueError(f"realisation index {k} out of range")
+    if k == 0 and cache_dir is not None and key is not None:
+        path = Path(cache_dir) / f"{key}__arr__{kind}{d}.npy"
+        if path.exists():
+            return np.load(path)
+    T = df["time"].to_numpy(np.int64)
+    if kind == "refresh":
+        X, _ = build_lag_features(df, n_nodes, c1,
+                                  refresh_limits(T, d, phase=k * (d * DAY) // REALISATIONS))
+        return X
+    arrival = arrival_times(f"rand{d}", T, df["sign"].to_numpy(),
+                            realisation_exponential(k, len(T)))
+    X, _ = build_arrival_features(df, n_nodes, c1, arrival, np.arange(c1, len(T)))
+    return X
 
 
 # ---------------------------------------------------------------------------
@@ -686,6 +743,163 @@ def run_dataset_seed(dataset: str, df_full: pd.DataFrame, n_nodes: int, seed: in
     return rows
 
 
+def _emit_result(rows: list, out: Path, dataset: str, split: dict, df, n_nodes: int, seed: int,
+                 y01, masks: dict, featurize_s: float, state: str, model: str, p_va, p_te,
+                 fit_s: float, hyper: dict, save_preds: bool) -> list:
+    """Score one (state, model, seed) prediction, append its rows, optionally save both
+    prediction files (test, and validation for the threshold and calibration)."""
+    c1, c2, n = split["c1"], split["c2"], split["n"]
+    ctx = _EvalCtx(df=df, n_nodes=n_nodes, c1=c1, c2=c2, n=n, y01=y01, seed=seed, state=state,
+                   cut=split["cut"], featurize_s=featurize_s)
+    new = score_rows(ctx, p_va, p_te, masks, dataset, model, hyper, fit_s)
+    rows.extend(new)
+    if save_preds:
+        save_predictions(out, dataset, state, model, seed, p_te, y01[c2:n], masks,
+                         tag=split["tag"])
+        vdir = out / "preds_val"
+        vdir.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(vdir / f"{dataset}_{state}_{model}_s{seed}.npz",
+                            p=np.asarray(p_va, dtype=np.float32), y=y01[c1:c2].astype(np.int8))
+    return new
+
+
+def predict_realisation(state: str, ctx: dict) -> list:
+    """Both fitted models evaluated on one arrival realisation. The matrix is computed once and
+    shared by the models of every seed. ``ctx``: df, n_nodes, c1, c2, n, X0 (delay0 matrix),
+    fitted (seed -> (data, {model: fitted})), cache_dir, key. Returns
+    [(seed, model, p_va, p_te, fit_s, hyper)], which holds only predictions (no matrix)."""
+    if state == "delay0":
+        X = ctx["X0"]
+    else:
+        X = realisation_matrix(ctx["df"], ctx["n_nodes"], ctx["c1"], state, ctx["cache_dir"],
+                               ctx["key"])
+    m = _REALISE_RE.fullmatch(state)
+    extra = {"features": "lag", "arrival": True, "state_kind": "realisation"}
+    if m is not None:
+        extra.update(process=f"{m.group(1)}{m.group(2)}", realisation=int(m.group(3)))
+    out = []
+    for seed, (D, fits) in ctx["fitted"].items():
+        for model, fitted in fits.items():
+            for _, _, p_va, p_te, fit_s, hyper in evaluate(D, fitted, {state: X}, [state],
+                                                           model, extra):
+                out.append((seed, model, p_va, p_te, fit_s, hyper))
+    return out
+
+
+def _realise_worker(state: str) -> list:
+    """Pool task: the context was set by the parent before the fork."""
+    return predict_realisation(state, _REALISE_CTX)
+
+
+def run_realise(dataset: str, df_full: pd.DataFrame, n_nodes: int, seeds: list[int], out: Path,
+                cache_dir: Path | None = None, save_preds: bool = False, jobs: int = 1,
+                bags: int = BAGS, n_trees: int = N_TREES) -> list[dict]:
+    """Result rows of ``--exp realise`` for one dataset and all seeds. Training matrices are
+    loaded (delay0 and the six regimes), the models of every seed are fitted, the training
+    matrices are freed, and then each realisation matrix is built, predicted for all seeds and
+    freed. With ``jobs`` > 1 the realisations run in a fork pool that returns predictions only."""
+    global _REALISE_CTX
+    split = stream_split(df_full, 0.7, 0.15)
+    c1, c2, n = split["c1"], split["c2"], split["n"]
+    df = df_full.iloc[:n].reset_index(drop=True)
+    key = f"{dataset}__{split['tag'] or 'std'}__c1-{c1}__n-{n}"
+    feats, featurize_s = load_features("realise", df, n_nodes, c1, n, key, cache_dir, None, jobs)
+    LOG.info("%s realise: training features %.1fs", dataset, featurize_s)
+    lagm = {r: feats[("lag", r)] for r in REGIMES}
+    fitted = {}
+    for seed in seeds:
+        D = _Data(df, n_nodes, c1, c2, n, seed, bags, n_trees)
+        fitted[seed] = (D, {"LagBoost": fit_mixture(D, lagm, MIX_P),
+                            "FreshBoost": fit_mixture(D, lagm, FRESH_P)})
+    ctx = {"df": df, "n_nodes": n_nodes, "c1": c1, "c2": c2, "n": n, "X0": lagm["delay0"],
+           "fitted": fitted, "cache_dir": cache_dir, "key": key}
+    del feats, lagm
+    gc.collect()
+    if jobs <= 1 or len(REALISE_STATES) <= 1:
+        results = []
+        for state in REALISE_STATES:
+            results.append(predict_realisation(state, ctx))
+            LOG.info("%s realise: %s done", dataset, state)
+    else:
+        _REALISE_CTX = ctx
+        try:
+            mp_ctx = multiprocessing.get_context("fork")
+            with ProcessPoolExecutor(max_workers=min(jobs, len(REALISE_STATES)),
+                                     mp_context=mp_ctx) as pool:
+                results = list(pool.map(_realise_worker, REALISE_STATES))
+        finally:
+            _REALISE_CTX = None
+    rows: list[dict] = []
+    masks = {}
+    for seed, (D, _) in fitted.items():
+        masks[seed] = subset_masks(_EvalCtx(df=df, n_nodes=n_nodes, c1=c1, c2=c2, n=n,
+                                            y01=D.y, seed=seed, state="", cut=split["cut"],
+                                            featurize_s=featurize_s))
+    for state, res in zip(REALISE_STATES, results):
+        for seed, model, p_va, p_te, fit_s, hyper in res:
+            _emit_result(rows, out, dataset, split, df, n_nodes, seed, fitted[seed][0].y,
+                         masks[seed], featurize_s, state, model, p_va, p_te, fit_s, hyper,
+                         save_preds)
+    return rows
+
+
+def embargo_mask(T, c1: int, c2: int, days: int = EMBARGO_DAYS) -> np.ndarray:
+    """Validation rows c1..c2 whose time is below T[c2] - days: the labels of these rows have
+    arrived before the first test event, for a delay of ``days``. Boolean, length c2 - c1."""
+    T = np.asarray(T, dtype=np.int64)
+    return T[c1:c2] < T[c2] - int(days) * DAY
+
+
+def run_embargo(dataset: str, df_full: pd.DataFrame, n_nodes: int, seed: int, out: Path,
+                cache_dir: Path | None = None, save_preds: bool = False, jobs: int = 1,
+                stem_dir: Path = Path("results/stream"), days: int = EMBARGO_DAYS) -> list[dict]:
+    """STEM-N (early stopping on all validation rows) and STEM-N-emb<days> (early stopping on
+    the embargoed validation rows only), from ``lsp.lag._run_stemn`` with the same features and
+    STEM settings as ``lsp.lag``, at delay 0 and ``days`` days."""
+    split = stream_split(df_full, 0.7, 0.15)
+    c1, c2, n = split["c1"], split["c2"], split["n"]
+    df = df_full.iloc[:n].reset_index(drop=True)
+    T = df["time"].to_numpy(np.int64)
+    y01 = (df["sign"].to_numpy() > 0).astype(np.int64)
+    key = f"{dataset}__{split['tag'] or 'std'}__c1-{c1}__n-{n}"
+    hp, source = lag.stem_hyperparams(Path(stem_dir), dataset, c1, c2)
+    base_tag = f"base-s{seed}-tf{hp['tau_frac']:g}-es{hp['eta_s']:g}-ex{hp['eta_x']:g}"
+    if cache_dir is not None:
+        Path(cache_dir).mkdir(parents=True, exist_ok=True)
+    regimes = ("delay0", f"delay{days}")
+    feats, featurize_s = {}, 0.0
+    for r in regimes:
+        path = None if cache_dir is None else str(
+            Path(cache_dir) / f"{key}__stemn-{base_tag}__{r}.npy")
+        X, secs = lag._feature_job({"kind": "stemn", "regime": r, "df": df, "n_nodes": n_nodes,
+                                    "c1": c1, "seed": seed, "hp": hp, "cache": path})
+        feats[("stemn", r)] = X
+        featurize_s += secs
+    mask = embargo_mask(T, c1, c2, days)
+    if not mask.any():
+        raise ValueError("no validation row is embargoed; the embargo is longer than the part")
+    masks = subset_masks(_EvalCtx(df=df, n_nodes=n_nodes, c1=c1, c2=c2, n=n, y01=y01, seed=seed,
+                                  state="", cut=split["cut"], featurize_s=featurize_s))
+    rows: list[dict] = []
+    variants = [("STEM-N", None, {"early_stopping": "all validation rows"}),
+                (f"STEM-N-emb{days}", mask,
+                 {"early_stopping": f"validation rows with T < T[c2] - {days} days",
+                  "embargo_days": days, "validation_rows_used": int(mask.sum())})]
+    for model, es_mask, extra in variants:
+        preds = []
+        lag._run_stemn("STEM-N", feats, y01, c1, c2, n, seed, list(regimes), hp, source,
+                       lambda r, pv, pt, fs, h: preds.append((r, pv, pt, fs, h)),
+                       es_mask=es_mask)
+        for regime, p_va, p_te, fit_s, hyper in preds:
+            new = _emit_result(rows, out, dataset, split, df, n_nodes, seed, y01, masks,
+                               featurize_s, regime, model, p_va, p_te, fit_s,
+                               {**hyper, **extra}, save_preds)
+            if es_mask is not None:  # score_rows marks only STEM-N as using validation labels
+                for r in new:
+                    r["val_used_for_es"] = True
+    return rows
+
+
 # ---------------------------------------------------------------------------
 # Cost (each job in a fresh single-threaded process)
 # ---------------------------------------------------------------------------
@@ -831,7 +1045,10 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--save-preds", action="store_true",
                    help="save test probabilities (<out>/preds) and validation probabilities "
                    "(<out>/preds_val)")
-    p.add_argument("--jobs", type=int, default=1, help="processes for feature computation")
+    p.add_argument("--jobs", type=int, default=1,
+                   help="processes for feature computation (realise: for the realisations)")
+    p.add_argument("--stem-params-dir", default="results/stream",
+                   help="where <dataset>_stem_params.json holds the STEM settings (embargo)")
     p.add_argument("--cost-worker", default=None, help=argparse.SUPPRESS)
     return p.parse_args(argv)
 
@@ -866,9 +1083,18 @@ def main(argv=None) -> int:
     for ds in datasets:
         df, n_nodes = load_dataset(ds)
         LOG.info("%s: %d events, %d nodes", ds, len(df), n_nodes)
+        if args.exp == "realise":
+            all_rows += run_realise(ds, df, n_nodes, args.seeds, out, cache_dir,
+                                    save_preds=args.save_preds, jobs=args.jobs)
+            continue
         for seed in args.seeds:
-            all_rows += run_dataset_seed(ds, df, n_nodes, seed, args.exp, out, cache_dir,
-                                         save_preds=args.save_preds, jobs=args.jobs)
+            if args.exp == "embargo":
+                all_rows += run_embargo(ds, df, n_nodes, seed, out, cache_dir,
+                                        save_preds=args.save_preds, jobs=args.jobs,
+                                        stem_dir=Path(args.stem_params_dir))
+            else:
+                all_rows += run_dataset_seed(ds, df, n_nodes, seed, args.exp, out, cache_dir,
+                                             save_preds=args.save_preds, jobs=args.jobs)
     if not all_rows:
         LOG.error("no results produced")
         return 1

@@ -3,7 +3,7 @@
     python -m lsp.signdyg --dataset bitcoin-alpha --seeds 0 1 2 --device cuda \
         --out results/dyg_signdyg/ --save-preds [--history 32] [--epochs 100] [--patience 20] \
         [--no-evidence] [--no-bte] [--max-train-batches K] \
-        [--eval-delays 0 1 7 30 90 frozen] [--train-delays]
+        [--eval-delays 0 1 7 30 90 frozen] [--train-delays] [--val-embargo DAYS]
 
 ``--eval-delays`` evaluates the kept checkpoint under each observation-delay regime of
 ``lsp.lag`` (rows named delay<D> / delayfrozen, history limits from ``lsp.lag.regime_limits``).
@@ -567,122 +567,75 @@ def save_val_predictions(out: Path, ds: str, state: str, model: str, seed: int, 
                         p=np.asarray(p_va, dtype=np.float32), y=np.asarray(y_va).astype(np.int8))
 
 
-def run_model(ds: str, store: _Store, g: dict, ctx, split: dict, seed: int, args, device: str,
-              out: Path, precompute_s: float, load_regime=None) -> list[dict]:
-    """Train one model for one seed and score it under the stream protocol and every regime of
-    ``args.eval_names``.
+def embargo_mask(times, c1: int, c2: int, days: float) -> np.ndarray:
+    """Validation rows i in [c1, c2) with ``times[i] < times[c2] - days * DAY``, i.e. the rows at
+    least ``days`` before the first test row c2 (strictly before the cutoff). ``times`` are the
+    seconds of ``g["times"]``, so the mask is over the validation rows only."""
+    from .lag import DAY  # lazy: lsp.lag imports lightgbm and numba
+    times = np.asarray(times, dtype=np.float64)
+    return times[c1:c2] < times[c2] - float(days) * DAY
 
-    store: the training store (delay0 only, or the six REGIMES with --train-delays). A regime the
-    store does not hold is loaded with ``load_regime(name) -> _Store`` and released after use.
-    With --train-delays each training row draws its regime (lag.MIX_P) every epoch, and the
-    checkpoint rule uses the mean over the six regimes of validation AUC and of validation AP.
+
+def _new_selection() -> dict:
+    """State of one checkpoint selection: the Pareto rule of Section 4.1 run on its own."""
+    return {"best": {"epoch": 0, "state": None}, "best_auc": -np.inf, "best_ap": -np.inf,
+            "bad": 0, "fit_s": 0.0, "epochs_run": 0, "stopped": False}
+
+
+def _pareto_step(sel: dict, epoch: int, auc: float, ap: float, model, fit_s: float,
+                 patience: int) -> bool:
+    """One epoch of the Pareto rule (Section 4.1) for one selection. A stopped selection is not
+    updated. ``fit_s`` and ``epochs_run`` freeze at the epoch where the selection stops.
+    Returns whether the checkpoint was kept."""
+    if sel["stopped"]:
+        return False
+    # ASSUMPTION: "best values observed so far" are the metrics of the last kept checkpoint
+    # (the looser of the two readings, which favours the model); "no worse" is >=.
+    keep = auc >= sel["best_auc"] and ap >= sel["best_ap"]
+    if keep:
+        sel["best"] = {"epoch": epoch, "auc": auc, "ap": ap,
+                       "state": {k: v.detach().clone() for k, v in model.state_dict().items()}}
+        sel["bad"] = 0
+        sel["best_auc"], sel["best_ap"] = auc, ap
+    else:
+        sel["bad"] += 1
+    sel["epochs_run"] = epoch
+    sel["fit_s"] = fit_s
+    sel["stopped"] = sel["bad"] >= patience
+    return keep
+
+
+def _score_selection(model, store: _Store, g: dict, ctx, split: dict, seed: int, args, device: str,
+                     out: Path, precompute_s: float, load_regime, *, ds: str, name: str, sel: dict,
+                     pos_weight: float, val_names: list[str], embargo=None) -> list[dict]:
+    """Restore one selection's kept checkpoint and score it under the stream protocol and every
+    regime of ``args.eval_names``.
+
+    ``embargo`` is None for the standard selection. For the embargoed one it is
+    ``(days, mask)``: its rows, predictions and logs are named ``<name>-emb<int(days)>``, its
+    validation check uses the masked rows and its hyper dict records the embargo.
     """
-    set_random_seed(seed)
     c1, c2, n = split["c1"], split["c2"], split["n"]
-    y = g["y"]
     mixed = bool(getattr(args, "train_delays", False))
     eval_names = list(getattr(args, "eval_names", None) or [])
-    name = (model_name(not args.no_evidence, not args.no_bte)
-            + ("-noPW" if args.no_pos_weight else "") + ("-delay" if mixed else ""))
-    model = SignDyG(g["node_raw"], g["edge_raw"], history=args.history,
-                    use_evidence=not args.no_evidence, use_bte=not args.no_bte,
-                    device=device).to(device)
-    opt = torch.optim.Adam(model.parameters(), lr=LR)
-    n_pos = int(y[:c1].sum())
-    n_neg = c1 - n_pos
-    if n_pos == 0 or n_neg == 0:
-        raise ValueError("training rows contain a single sign")
-    # Paper (Section 3.5.1 and 4.1): pos_weight = N_neg/N_pos together with a weighted sampler.
-    # --no-pos-weight keeps only the sampler, as a sensitivity run.
-    pos_weight = 1.0 if args.no_pos_weight else n_neg / n_pos
-    crit = nn.BCEWithLogitsLoss(pos_weight=torch.tensor(pos_weight, device=device))
-    y_tr = y[:c1]
-    y_va = y[c1:c2]
-    # regimes the validation metrics are taken over: delay0 alone, or the six of the mixture
-    val_names = list(store.names) if mixed else ["delay0"]
-    if mixed and len(val_names) != 6:
-        raise ValueError("--train-delays needs the six regimes in the training store")
-
-    config = {"dataset": ds, "model": name, "seed": seed, "history": args.history,
-              "epochs": args.epochs, "patience": args.patience,
-              "max_train_batches": args.max_train_batches, "n_train": c1, "c2": c2, "n": n,
-              "pos_weight": round(float(pos_weight), 12), "store": list(store.names),
-              "eval": eval_names, "lr": LR, "batch_size": BATCH_SIZE,
-              "use_evidence": not args.no_evidence, "use_bte": not args.no_bte,
-              "data": g.get("fingerprint")}
-    ck_path = out / f"ckpt_{ds}_{name}_s{seed}.pt"
-    best = {"epoch": 0, "state": None}
-    best_auc, best_ap = -np.inf, -np.inf
-    bad = 0
-    fit_s = 0.0
-    epochs_run = 0
-    start = 1
-    ck = dg._load_resume(ck_path, config)
-    if ck is not None:  # the model and optimiser are built above, so the loads replace their state
-        model.load_state_dict(ck["model"])
-        opt.load_state_dict(ck["optimizer"])
-        best, bad, fit_s = ck["best"], ck["bad"], ck["fit_s"]
-        best_auc, best_ap = ck["best_auc"], ck["best_ap"]
-        epochs_run = ck["epoch"]
-        start = args.epochs + 1 if ck["stopped"] else ck["epoch"] + 1
-        dg._set_rng_state(ck["rng"])  # after every draw made while building the model
-        LOG.info("%s %s seed=%d: resumed from %s after epoch %d%s", ds, name, seed, ck_path,
-                 ck["epoch"], " (stopped)" if ck["stopped"] else "")
-
-    for epoch in range(start, args.epochs + 1):
-        t0 = time.perf_counter()
-        draw = mix_draws(seed, epoch, c1) if mixed else None
-        train_loss = train_epoch(model, opt, crit, store, y_tr, c1, device, args.max_train_batches,
-                                 draw)
-        train_s = time.perf_counter() - t0
-        fit_s += train_s
-        preds = [predict(model, store, g["times"], c1, c2, device, reg=store.index[r])
-                 for r in val_names]
-        aucs = [dg._auc(y_va, p) for p in preds]
-        aps = [float(average_precision_score(y_va, p)) if len(np.unique(y_va)) > 1 else 0.0
-               for p in preds]
-        auc, ap = float(np.mean(aucs)), float(np.mean(aps))
-        # Pareto checkpointing (Section 4.1): keep only if both metrics are no worse than the
-        # best values seen in earlier epochs. The best values are then updated.
-        # ASSUMPTION: "best values observed so far" are the metrics of the last kept checkpoint
-        # (the looser of the two readings, which favours the model); "no worse" is >=.
-        keep = auc >= best_auc and ap >= best_ap
-        if keep:
-            best = {"epoch": epoch, "auc": auc, "ap": ap,
-                    "state": {k: v.detach().clone() for k, v in model.state_dict().items()}}
-            bad = 0
-            best_auc, best_ap = auc, ap
-        else:
-            bad += 1
-        epochs_run = epoch
-        stopped = bad >= args.patience
-        LOG.info("%s %s seed=%d epoch %d: train loss %.4f, val AUC %.4f, val AP %.4f, kept=%s, "
-                 "train %.1fs%s", ds, name, seed, epoch, train_loss, auc, ap, keep, train_s,
-                 f" (mean of {len(val_names)} regimes)" if mixed else "")
-        # resume file after every epoch: model, optimiser, best state, counters and all RNGs
-        dg._save_resume(ck_path, {
-            "version": dg.RESUME_VERSION, "config": config, "epoch": epoch, "stopped": stopped,
-            "model": dg._to_cpu(model.state_dict()), "optimizer": dg._to_cpu(opt.state_dict()),
-            "best": dg._to_cpu(best), "bad": bad, "best_auc": best_auc, "best_ap": best_ap,
-            "fit_s": fit_s, "rng": dg._rng_state()})
-        if stopped:
-            LOG.info("%s %s seed=%d: early stop after epoch %d", ds, name, seed, epoch)
-            break
-
-    model.load_state_dict(best["state"])
+    y_va = g["y"][c1:c2]
+    vm = slice(None) if embargo is None else embargo[1]
+    nm = name if embargo is None else f"{name}-emb{int(embargo[0])}"
+    model.load_state_dict(sel["best"]["state"])
     preds = [predict(model, store, g["times"], c1, c2, device, reg=store.index[r])
              for r in val_names]
-    val_auc = float(np.mean([dg._auc(y_va, p) for p in preds]))
-    if abs(val_auc - best["auc"]) > 1e-4:
-        LOG.warning("%s %s seed=%d: restored val AUC %.6f differs from kept %.6f", ds, name,
-                    seed, val_auc, best["auc"])
+    val_auc = float(np.mean([dg._auc(y_va[vm], p[vm]) for p in preds]))
+    if abs(val_auc - sel["best"]["auc"]) > 1e-4:
+        LOG.warning("%s %s seed=%d: restored val AUC %.6f differs from kept %.6f", ds, nm,
+                    seed, val_auc, sel["best"]["auc"])
     p_va = predict(model, store, g["times"], c1, c2, device, reg=store.index["delay0"])
     p_te = predict(model, store, g["times"], c2, n, device, reg=store.index["delay0"])
 
-    hyper = {"backbone": name, "state": STATE, "history": args.history, "channel_dim": CHANNEL_DIM,
+    hyper = {"backbone": nm, "state": STATE, "history": args.history, "channel_dim": CHANNEL_DIM,
              "num_layers": NUM_LAYERS, "num_heads": NUM_HEADS, "dropout": DROPOUT,
              "lr": LR, "batch_size": BATCH_SIZE, "max_epochs": args.epochs,
-             "patience": args.patience, "best_epoch": best["epoch"], "epochs_run": epochs_run,
+             "patience": args.patience, "best_epoch": sel["best"]["epoch"],
+             "epochs_run": sel["epochs_run"],
              "pos_weight": round(float(pos_weight), 6), "sampler": "WeightedRandomSampler",
              "max_train_batches": args.max_train_batches, "use_evidence": not args.no_evidence,
              "use_bte": not args.no_bte, "node_feat_dim": NODE_DIM, "time_feat_dim": TIME_DIM,
@@ -694,15 +647,18 @@ def run_model(ds: str, store: _Store, g: dict, ctx, split: dict, seed: int, args
         hyper["mix_p"] = [float(p) for p in MIX_P]
     if eval_names:
         hyper["eval_delays"] = eval_names
+    if embargo is not None:
+        hyper["val_embargo_days"] = float(embargo[0])
+        hyper["val_embargo_rows"] = int(np.sum(embargo[1]))
     masks = subset_masks(ctx)
-    rows = score_rows(ctx, p_va, p_te, masks, ds, name, hyper, fit_s)
+    rows = score_rows(ctx, p_va, p_te, masks, ds, nm, hyper, sel["fit_s"])
     if args.save_preds:
-        save_predictions(out, ds, STATE, name, seed, p_te, ctx.y01[ctx.te], masks)
-        save_val_predictions(out, ds, STATE, name, seed, p_va, ctx.y01[ctx.va])
+        save_predictions(out, ds, STATE, nm, seed, p_te, ctx.y01[ctx.te], masks)
+        save_val_predictions(out, ds, STATE, nm, seed, p_va, ctx.y01[ctx.va])
     r = rows[0]
     LOG.info("RESULT %s %-22s seed=%d auc=%.4f macro_f1=%.4f f1_neg=%.4f brier=%.4f "
-             "best_epoch=%d fit=%.1fs", ds, name, seed, r["auc"], r["macro_f1"], r["f1_neg"],
-             r["brier"], best["epoch"], fit_s)
+             "best_epoch=%d fit=%.1fs", ds, nm, seed, r["auc"], r["macro_f1"], r["f1_neg"],
+             r["brier"], sel["best"]["epoch"], sel["fit_s"])
 
     # observation-delay regimes: the kept checkpoint under each regime's sequences
     for regime in eval_names:
@@ -722,14 +678,151 @@ def run_model(ds: str, store: _Store, g: dict, ctx, split: dict, seed: int, args
         ctx_r.state = regime
         hyper_r = {**hyper, "state": regime, "regime": regime, "regime_kind": kind,
                    "delay_s": secs}
-        rows_r = score_rows(ctx_r, p_va_r, p_te_r, masks, ds, name, hyper_r, fit_s)
+        rows_r = score_rows(ctx_r, p_va_r, p_te_r, masks, ds, nm, hyper_r, sel["fit_s"])
         rows += rows_r
         if args.save_preds:
-            save_predictions(out, ds, regime, name, seed, p_te_r, ctx.y01[ctx.te], masks)
-            save_val_predictions(out, ds, regime, name, seed, p_va_r, ctx.y01[ctx.va])
+            save_predictions(out, ds, regime, nm, seed, p_te_r, ctx.y01[ctx.te], masks)
+            save_val_predictions(out, ds, regime, nm, seed, p_va_r, ctx.y01[ctx.va])
         LOG.info("RESULT %s %-22s state=%s seed=%d auc=%.4f macro_f1=%.4f brier=%.4f",
-                 ds, name, regime, seed, rows_r[0]["auc"], rows_r[0]["macro_f1"],
+                 ds, nm, regime, seed, rows_r[0]["auc"], rows_r[0]["macro_f1"],
                  rows_r[0]["brier"])
+    return rows
+
+
+def run_model(ds: str, store: _Store, g: dict, ctx, split: dict, seed: int, args, device: str,
+              out: Path, precompute_s: float, load_regime=None) -> list[dict]:
+    """Train one model for one seed and score it under the stream protocol and every regime of
+    ``args.eval_names``.
+
+    store: the training store (delay0 only, or the six REGIMES with --train-delays). A regime the
+    store does not hold is loaded with ``load_regime(name) -> _Store`` and released after use.
+    With --train-delays each training row draws its regime (lag.MIX_P) every epoch, and the
+    checkpoint rule uses the mean over the six regimes of validation AUC and of validation AP.
+
+    With ``args.val_embargo`` (days) the same training trajectory keeps a second selection: the
+    Pareto rule on the validation rows at least that many days before the first test row. Both
+    selections are scored; the second one's rows are named ``<model>-emb<days>``.
+    """
+    set_random_seed(seed)
+    c1, c2, n = split["c1"], split["c2"], split["n"]
+    y = g["y"]
+    mixed = bool(getattr(args, "train_delays", False))
+    eval_names = list(getattr(args, "eval_names", None) or [])
+    embargo_days = getattr(args, "val_embargo", None)
+    name = (model_name(not args.no_evidence, not args.no_bte)
+            + ("-noPW" if args.no_pos_weight else "") + ("-delay" if mixed else ""))
+    model = SignDyG(g["node_raw"], g["edge_raw"], history=args.history,
+                    use_evidence=not args.no_evidence, use_bte=not args.no_bte,
+                    device=device).to(device)
+    opt = torch.optim.Adam(model.parameters(), lr=LR)
+    n_pos = int(y[:c1].sum())
+    n_neg = c1 - n_pos
+    if n_pos == 0 or n_neg == 0:
+        raise ValueError("training rows contain a single sign")
+    emb_mask = None
+    if embargo_days is not None:
+        if embargo_days < 0:
+            raise ValueError("--val-embargo must be a non-negative number of days")
+        emb_mask = embargo_mask(g["times"], c1, c2, embargo_days)
+        y_emb = y[c1:c2][emb_mask]
+        if len(y_emb) == 0 or len(np.unique(y_emb)) < 2:
+            raise ValueError(f"validation rows at least {embargo_days:g} days before the test "
+                             "start are empty or hold one sign")
+    # Paper (Section 3.5.1 and 4.1): pos_weight = N_neg/N_pos together with a weighted sampler.
+    # --no-pos-weight keeps only the sampler, as a sensitivity run.
+    pos_weight = 1.0 if args.no_pos_weight else n_neg / n_pos
+    crit = nn.BCEWithLogitsLoss(pos_weight=torch.tensor(pos_weight, device=device))
+    y_tr = y[:c1]
+    y_va = y[c1:c2]
+    # regimes the validation metrics are taken over: delay0 alone, or the six of the mixture
+    val_names = list(store.names) if mixed else ["delay0"]
+    if mixed and len(val_names) != 6:
+        raise ValueError("--train-delays needs the six regimes in the training store")
+
+    config = {"dataset": ds, "model": name, "seed": seed, "history": args.history,
+              "epochs": args.epochs, "patience": args.patience,
+              "max_train_batches": args.max_train_batches, "n_train": c1, "c2": c2, "n": n,
+              "pos_weight": round(float(pos_weight), 12), "store": list(store.names),
+              "eval": eval_names, "lr": LR, "batch_size": BATCH_SIZE,
+              "use_evidence": not args.no_evidence, "use_bte": not args.no_bte,
+              "data": g.get("fingerprint")}
+    if embargo_days is not None:  # only when on, so that old resume files still match
+        config["val_embargo"] = float(embargo_days)
+    ck_path = out / f"ckpt_{ds}_{name}_s{seed}.pt"
+    sel_a = _new_selection()  # the standard selection: all validation rows [c1, c2)
+    sel_b = _new_selection() if emb_mask is not None else None  # the embargoed selection
+    fit_s = 0.0
+    start = 1
+    ck = dg._load_resume(ck_path, config)
+    if ck is not None:  # the model and optimiser are built above, so the loads replace their state
+        model.load_state_dict(ck["model"])
+        opt.load_state_dict(ck["optimizer"])
+        sel_a.update(best=ck["best"], bad=ck["bad"], best_auc=ck["best_auc"],
+                     best_ap=ck["best_ap"], fit_s=ck["fit_s"], epochs_run=ck["epoch"],
+                     stopped=ck["stopped"])
+        if sel_b is not None:
+            sel_a.update(ck["std_snap"])  # its fit_s, epochs_run and stopped at its own stop
+            sel_b = ck["emb"]
+        fit_s = ck["fit_s"]
+        start = args.epochs + 1 if ck["stopped"] else ck["epoch"] + 1
+        dg._set_rng_state(ck["rng"])  # after every draw made while building the model
+        LOG.info("%s %s seed=%d: resumed from %s after epoch %d%s", ds, name, seed, ck_path,
+                 ck["epoch"], " (stopped)" if ck["stopped"] else "")
+
+    for epoch in range(start, args.epochs + 1):
+        t0 = time.perf_counter()
+        draw = mix_draws(seed, epoch, c1) if mixed else None
+        train_loss = train_epoch(model, opt, crit, store, y_tr, c1, device, args.max_train_batches,
+                                 draw)
+        train_s = time.perf_counter() - t0
+        fit_s += train_s
+        preds = [predict(model, store, g["times"], c1, c2, device, reg=store.index[r])
+                 for r in val_names]
+        aucs = [dg._auc(y_va, p) for p in preds]
+        aps = [float(average_precision_score(y_va, p)) if len(np.unique(y_va)) > 1 else 0.0
+               for p in preds]
+        auc, ap = float(np.mean(aucs)), float(np.mean(aps))
+        keep = _pareto_step(sel_a, epoch, auc, ap, model, fit_s, args.patience)
+        extra = ""
+        if emb_mask is not None:
+            ye = y_va[emb_mask]
+            auc_e = float(np.mean([dg._auc(ye, p[emb_mask]) for p in preds]))
+            ap_e = float(np.mean([float(average_precision_score(ye, p[emb_mask])) for p in preds]))
+            keep_e = _pareto_step(sel_b, epoch, auc_e, ap_e, model, fit_s, args.patience)
+            extra = f", embargoed val AUC {auc_e:.4f}, AP {ap_e:.4f}, kept_emb={keep_e}"
+        LOG.info("%s %s seed=%d epoch %d: train loss %.4f, val AUC %.4f, val AP %.4f, kept=%s, "
+                 "train %.1fs%s%s", ds, name, seed, epoch, train_loss, auc, ap, keep, train_s,
+                 f" (mean of {len(val_names)} regimes)" if mixed else "", extra)
+        done = sel_a["stopped"] and (sel_b is None or sel_b["stopped"])
+        # resume file after every epoch: model, optimiser, selection states, counters and RNGs
+        payload = {
+            "version": dg.RESUME_VERSION, "config": config, "epoch": epoch, "stopped": done,
+            "model": dg._to_cpu(model.state_dict()), "optimizer": dg._to_cpu(opt.state_dict()),
+            "best": dg._to_cpu(sel_a["best"]), "bad": sel_a["bad"],
+            "best_auc": sel_a["best_auc"], "best_ap": sel_a["best_ap"],
+            "fit_s": fit_s, "rng": dg._rng_state()}
+        if sel_b is not None:
+            payload["std_snap"] = {"fit_s": sel_a["fit_s"], "epochs_run": sel_a["epochs_run"],
+                                   "stopped": sel_a["stopped"]}
+            payload["emb"] = dg._to_cpu(sel_b)
+        dg._save_resume(ck_path, payload)
+        if sel_a["stopped"] and sel_a["epochs_run"] == epoch:
+            LOG.info("%s %s seed=%d: early stop after epoch %d%s", ds, name, seed, epoch,
+                     " (standard selection)" if sel_b is not None else "")
+        if sel_b is not None and sel_b["stopped"] and sel_b["epochs_run"] == epoch:
+            LOG.info("%s %s seed=%d: early stop after epoch %d (embargoed selection)", ds, name,
+                     seed, epoch)
+        if done:
+            break
+
+    rows = _score_selection(model, store, g, ctx, split, seed, args, device, out, precompute_s,
+                            load_regime, ds=ds, name=name, sel=sel_a, pos_weight=pos_weight,
+                            val_names=val_names)
+    if sel_b is not None:
+        rows += _score_selection(model, store, g, ctx, split, seed, args, device, out,
+                                 precompute_s, load_regime, ds=ds, name=name, sel=sel_b,
+                                 pos_weight=pos_weight, val_names=val_names,
+                                 embargo=(embargo_days, emb_mask))
     return rows
 
 
@@ -767,6 +860,11 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="after training, evaluate the kept checkpoint under these regimes: days "
                         "or 'frozen' (e.g. 0 1 7 30 90 frozen); rows are named delay<D> / "
                         "delayfrozen, in addition to the stream row")
+    p.add_argument("--val-embargo", type=float, default=None, metavar="DAYS",
+                   help="also keep a second checkpoint, chosen by the same Pareto rule on the "
+                        "validation rows at least DAYS days before the first test row; its rows, "
+                        "predictions and logs are named ...-emb<DAYS>. The standard checkpoint is "
+                        "unchanged")
     p.add_argument("--train-delays", action="store_true",
                    help="train on the mixture of the six regimes (lag.MIX_P, drawn per training "
                         "row and epoch); model name gets the suffix -delay")
