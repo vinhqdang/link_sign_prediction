@@ -27,7 +27,7 @@ INK, MUTED, GRID = "#191919", "#666666", "#e3e3e3"
 SERIES = [("LagBoost", "LagBoost", "#257de0", "o", "-"),
           ("FreshBoost", "FreshBoost", "#f47230", "s", "-"),
           ("TGN-timely", "TGN", "#00b894", "^", "-"),
-          ("DyGFormer", "DyGFormer", "#8a8a8a", "D", "--")]
+          ("SignDyG-reimpl-noPW", "SignDyG", "#8a8a8a", "D", "--")]
 CMAP = matplotlib.colors.LinearSegmentedColormap.from_list("d", ["#c4540f", "#f0f0f0", "#0f4c97"])
 plt.rcParams.update({"font.size": 8, "font.family": "serif", "axes.edgecolor": MUTED,
                      "text.color": INK, "axes.labelcolor": INK, "xtick.color": MUTED,

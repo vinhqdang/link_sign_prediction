@@ -1,0 +1,35 @@
+\begin{table}[!ht]\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Log loss before and after Platt scaling on validation predictions of the same regime, and average precision with negatives as the target class (not affected by the scaling), at delay 0 and 90 days.}\label{tab:calib}
+\begin{tabular}{lrrrrrr}\toprule
+ & \multicolumn{3}{c}{Delay 0} & \multicolumn{3}{c}{90 days}\\\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Model & Log loss & scaled & AP (neg) & Log loss & scaled & AP (neg)\\\midrule
+\multicolumn{7}{l}{\emph{Bitcoin-Alpha}}\\
+CausalLR & 0.307 & 0.293 & 0.653 & 0.451 & 0.398 & 0.447\\
+CausalNN & 0.309 & 0.295 & 0.663 & 0.454 & 0.394 & 0.454\\
+SignDyG (no class weight) & 0.930 & 0.323 & 0.579 & 0.892 & 0.397 & 0.411\\
+SignDyG-delay & 0.953 & 0.324 & 0.565 & 0.903 & 0.395 & 0.401\\
+\fresh & 0.278 & 0.278 & 0.683 & 0.407 & 0.404 & 0.428\\
+\lag & 0.275 & 0.275 & 0.688 & 0.384 & 0.390 & 0.442\\
+\midrule
+\multicolumn{7}{l}{\emph{Bitcoin-OTC}}\\
+CausalLR & 0.222 & 0.230 & 0.755 & 0.405 & 0.399 & 0.385\\
+CausalNN & 0.229 & 0.226 & 0.750 & 0.391 & 0.391 & 0.429\\
+SignDyG (no class weight) & 0.620 & 0.229 & 0.741 & 0.733 & 0.582 & 0.437\\
+SignDyG-delay & 0.549 & 0.236 & 0.725 & 0.661 & 0.368 & 0.496\\
+\fresh & 0.186 & 0.189 & 0.816 & 0.372 & 0.423 & 0.417\\
+\lag & 0.186 & 0.190 & 0.818 & 0.314 & 0.394 & 0.517\\
+\midrule
+\multicolumn{7}{l}{\emph{Wiki-RfA}}\\
+CausalLR & 0.322 & 0.323 & 0.741 & 0.511 & 0.493 & 0.435\\
+CausalNN & 0.315 & 0.315 & 0.754 & 0.518 & 0.490 & 0.443\\
+\fresh & 0.306 & 0.307 & 0.768 & 0.508 & 0.493 & 0.415\\
+\lag & 0.307 & 0.307 & 0.767 & 0.476 & 0.478 & 0.456\\
+\midrule
+\multicolumn{7}{l}{\emph{Reddit}}\\
+CausalLR & 0.213 & 0.213 & 0.228 & 0.215 & 0.215 & 0.217\\
+CausalNN & 0.211 & 0.211 & 0.232 & 0.214 & 0.214 & 0.219\\
+\fresh & 0.208 & 0.208 & 0.245 & 0.214 & 0.214 & 0.221\\
+\lag & 0.208 & 0.208 & 0.245 & 0.214 & 0.214 & 0.221\\
+\bottomrule
+\end{tabular}
+\end{table}

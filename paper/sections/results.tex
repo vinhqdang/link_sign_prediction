@@ -21,7 +21,7 @@ The ranking of models changes with delay. On Bitcoin-OTC, CausalLR leads the deg
 
 \begin{figure}[t]\centering
 \includegraphics[width=\linewidth]{figures/delay}
-\caption{Test AUC against observation delay. The frozen regime, in which the history ends with the training period, is shown separately. TGN (timely memory) and DyGFormer are shown where they were run.}\label{fig:delay}
+\caption{Test AUC against observation delay. The frozen regime, in which the history ends with the training period, is shown separately. TGN (timely memory) and SignDyG (without the class weight) are shown where they were run; Table~\ref{tab:delay} has the other models.}\label{fig:delay}
 \Description{Four panels, one per dataset. AUC falls with delay. LagBoost and FreshBoost start together and LagBoost falls more slowly on Bitcoin-OTC, Wiki-RfA and Bitcoin-Alpha, except in the frozen regime on Bitcoin-Alpha.}
 \end{figure}
 \input{tables/delay}
@@ -52,10 +52,10 @@ By Eq.~\eqref{eq:bound}, the recovered log loss in Table~\ref{tab:decomp} estima
 \input{tables/decomp}
 \input{tables/long}
 
-\input{sections/clock}
-
 \paragraph{The frozen regime.}
 When the history is never updated, \lag{} has a higher AUC than \fresh{} on Bitcoin-OTC, Wiki-RfA and Reddit, and a lower one on Bitcoin-Alpha (\aucLagBoostAlphaFrozen{} against \aucFreshBoostAlphaFrozen{}); none of these differences is significant after correction. On both Bitcoin networks other models score higher. TGN reaches \aucTGNtimelyAlphaFrozen{} on Bitcoin-Alpha and \aucTGNtimelyOtcFrozen{} on Bitcoin-OTC, against \aucLagBoostAlphaFrozen{} and \aucLagBoostOtcFrozen{} for \lag{}, although the intervals for the differences include zero (Table~\ref{tab:long}). On Bitcoin-OTC the best frozen model is LagLogit (\aucLagLogitOtcFrozen), followed by the degree and triad model (\aucleskovecliveOtcFrozen), which in this regime is never refitted. TGN also scores higher than \lag{} on Bitcoin-Alpha at 90 days (\aucTGNtimelyAlphaNinety{} against \aucLagBoostAlphaNinety{}). In the frozen regime \coldBothAlphaFrozen\% of the Bitcoin-Alpha test events have no visible history for either endpoint, so there is little to predict from. The ablation below points to the counters as one cause: removing them improves \lag{} in the frozen regime on both Bitcoin networks.
+
+\input{sections/clock}
 
 \input{sections/arrival}
 
@@ -73,7 +73,7 @@ Table~\ref{tab:cuts} repeats the comparison on three other chronological cuts wi
 \input{sections/conf}
 \input{tables/conf}
 
-\subsection{Delay-randomised training for DyGFormer}\label{sec:resdyg}
+\subsection{Delay in neural temporal models}\label{sec:resdyg}
 \input{sections/dyg}
 
 \subsection{Ablation}
@@ -88,4 +88,11 @@ Table~\ref{tab:ladder} in the appendix builds the model up instead. With counter
 \caption{Ablation: AUC of \lag{} minus AUC of the same model without one feature block, in units of 0.001 (three seeds). Blue: the block helps; orange: the model is better without it.}\label{fig:ablation}
 \Description{Four heat maps, blocks by delay. Counters are strongly positive at short delays and on Wiki-RfA and Reddit, and negative at long delays on the Bitcoin networks. All other blocks are close to zero.}
 \end{figure}
+\subsection{Probabilities and cost}\label{sec:calib}
+The log loss of the neural models in Table~\ref{tab:metrics} partly reflects how they were trained and not what they know. We fitted a two-parameter logistic recalibration (Platt scaling) to the validation predictions of each model under each regime and applied it to the test part (Table~\ref{tab:calib}). For SignDyG it lowers the log loss at delay 0 from \calRawSdgAlphaZero{} to \calSdgAlphaZero{} on Bitcoin-Alpha and from \calRawSdgOtcZero{} to \calSdgOtcZero{} on Bitcoin-OTC, still above the \calRawLagAlphaZero{} and \calRawLagOtcZero{} of \lag{} without recalibration. For \lag{} recalibration changes little, except on Bitcoin-OTC under delay, where it raises the log loss, at 90 days from \calRawLagOtcNinety{} to \calLagOtcNinety. There, 23\% of the ratings in the validation part are negative but only 14\% in the test part, so a calibration learned on one period does not carry over to the next. TGN and DyGFormer are not included because their validation predictions were not stored.
+
+Table~\ref{tab:cost} gives the cost. On one processor thread, \lag{} needs between \costLagMin{} and \costLagMax{} seconds for features and training. The features take about five to six times as long as for \fresh, one pass for each regime; the fit and the query time are the same. For comparison, training SignDyG took \costSdg{} minutes per run on Bitcoin-OTC on an NVIDIA T4 graphics processor that it shared with a second run. The hardware differs, so this shows orders of magnitude only.
+
 \input{tables/metrics_fresh}
+\input{tables/calib}
+\input{tables/cost}

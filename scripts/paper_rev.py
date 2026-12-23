@@ -208,6 +208,37 @@ def cost_table(files):
             L.append(f"{head} & {lab} & {r['training_features_s']:.1f} & {r['fit_s']:.1f} & "
                      f"{r['predict_per_1000_incl_features_s']:.2f} & {r['peak_rss_mb'] / 1024:.1f}" + r"\\")
     (ROOT / "paper/tables/cost.tex").write_text("\n".join(L + [r"\bottomrule\end{tabular}", r"\end{table}"]) + "\n")
+    return [r["models"]["LagBoost"]["fit_plus_features_s"] for r in c.values()]
+
+
+def calib_table(C, com):
+    g = C.groupby(["dataset", "state", "model"])[["log_loss", "log_loss_cal"]].mean()
+    S = pd.read_csv(ROOT / "results/lag/metrics_summary.csv")
+    ap = S[S.metric == "ap_neg"].set_index(["dataset", "state", "model"])["mean"].to_dict()
+    names = [("STEM-full", "CausalLR"), ("STEM-N", "CausalNN"), ("SignDyG-reimpl-noPW", "SignDyG (no class weight)"),
+             ("SignDyG-reimpl-noPW-delay", "SignDyG-delay"), ("FreshBoost", r"\fresh"), ("LagBoost", r"\lag")]
+    L = [r"\begin{table}[!ht]\centering\footnotesize\setlength{\tabcolsep}{4pt}",
+         r"\caption{Log loss before and after Platt scaling on validation predictions of the same regime, and average precision "
+         r"with negatives as the target class (not affected by the scaling), at delay 0 and 90 days.}\label{tab:calib}",
+         r"\begin{tabular}{lrrrrrr}\toprule", r" & \multicolumn{3}{c}{Delay 0} & \multicolumn{3}{c}{90 days}\\\cmidrule(lr){2-4}\cmidrule(l){5-7}",
+         r"Model & Log loss & scaled & AP (neg) & Log loss & scaled & AP (neg)\\\midrule"]
+    for ds, name in SIX_NETS[:4]:
+        L.append(rf"\multicolumn{{7}}{{l}}{{\emph{{{name}}}}}\\")
+        for m, lab in names:
+            if (ds, "delay0", m) not in g.index:
+                continue
+            c = []
+            for st in ("delay0", "delay90"):
+                r = g.loc[(ds, st, m)]
+                c += [f"{r.log_loss:.3f}", f"{r.log_loss_cal:.3f}", f"{ap.get((ds, st, m), np.nan):.3f}"]
+                key = {"SignDyG-reimpl-noPW": "Sdg", "LagBoost": "Lag"}.get(m)
+                if key:
+                    com(f"calRaw{key}{KEY[ds]}{WORD[st]}", f"{r.log_loss:.3f}")
+                    com(f"cal{key}{KEY[ds]}{WORD[st]}", f"{r.log_loss_cal:.3f}")
+            L.append(f"{lab} & " + " & ".join(c) + r"\\")
+        L.append(r"\midrule")
+    L[-1] = r"\bottomrule"
+    (ROOT / "paper/tables/calib.tex").write_text("\n".join(L + [r"\end{tabular}", r"\end{table}"]) + "\n")
 
 
 def main(argv):
@@ -305,7 +336,14 @@ def main(argv):
 
     C = calibration([d for d in dirs if Path(d).name.split("_")[0] in ("calib", "sdf", "sdd")])
     print(C.groupby(["dataset", "model", "state"])[["log_loss", "log_loss_cal"]].mean().unstack("state").round(3).to_string())
-    cost_table(sorted(glob.glob(str(rev / "cost/cost_*.json"))))
+    calib_table(C, com)
+    runs = pd.concat([pd.read_csv(Path(d) / "results.csv") for d in dirs if Path(d).name.startswith("sdf_bitcoin-otc")])
+    mins = runs.groupby("seed").fit_s.max() / 60
+    com("costSdg", f"{mins.min():.0f} to {mins.max():.0f}")
+    tot = cost_table(sorted(glob.glob(str(rev / "cost/cost_*.json"))))
+    com("costLagMin", f"{min(tot):.0f}")
+    com("costLagMax", f"{max(tot):.0f}")
+    (ROOT / "paper/numbers_rev.tex").write_text("\n".join(mac) + "\n")
 
 
 if __name__ == "__main__":
