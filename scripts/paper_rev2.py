@@ -175,8 +175,10 @@ def resample(com):
     R = pd.read_csv(ROOT / "results/lag/resampling.csv").set_index(["quantity", "dataset", "state", "scheme"])
     blocks = [("Loss of \\fresh{} after one day", "drop", "delay1", SIX_NETS),
               ("Gain of \\lag{} over \\fresh{} at 90 days", "lag-fresh", "delay90", SIX_NETS)]
-    blocks += [(f"\\lag{{}} minus {lab} at delay 0", f"lag-{m}", "delay0", SIX_NETS[:4])
-               for m, lab in (("TGN", "TGN (batch memory)"), ("DyGFormer", "DyGFormer"), ("SignDyG-reimpl", "SignDyG"))]
+    blocks += [(f"\\lag{{}} minus {lab} at delay 0", f"lag-{m}", "delay0",
+                [n for n in SIX_NETS[:4] if (f"lag-{m}", n[0], "delay0", "two-way") in R.index])
+               for m, lab in (("TGN", "TGN (batch memory)"), ("TGN-timely", "TGN (timely memory)"), ("DyGFormer", "DyGFormer"),
+                              ("SignDyG-reimpl", "SignDyG"), ("SignDyG-reimpl-noPW", "SignDyG (no class weight)"))]
     L = [r"\begin{table}[!ht]\centering\scriptsize\setlength{\tabcolsep}{3pt}",
          r"\caption{Main comparisons under four resampling schemes: difference in AUC on seed-averaged predictions and 95\% intervals "
          r"(unadjusted). Two-way: sources and targets, the scheme used in the paper. Either role: every node once, for both roles. "
@@ -212,6 +214,25 @@ def fresh_cost(com):
     com("freshWorst", f"{max(np.ceil(-worst * 1000), 1) / 1000:.3f}")
 
 
+def clock_log_loss(rev, com):
+    """Log loss of FreshBoost lost at 90 days and recovered by the cutoff clock, mean over seeds."""
+    old = pred_files(sorted(glob.glob(str(rev / "calib_*/"))))
+    new = pred_files([d for d in sorted(glob.glob(str(rev / "clock_*/"))) if not d.endswith(".lock/")])
+    auc = pd.read_csv(ROOT / "results/lag/revision_auc.csv").set_index(["dataset", "state", "model"])["mean"]
+    com("aucFreshBoostAlphaFrozenThree", f"{auc['bitcoin-alpha', 'delayfrozen', 'FreshBoost']:.3f}")
+    for ds, _ in SIX_NETS:
+        if (ds, "delay90", "FreshBoost") not in old:
+            continue
+        y = test_part(ds)[0]
+        a, b, c = (np.mean([_logloss(y, np.load(f)["p"].astype(float)) for f in v.values()])
+                   for v in (old[ds, "delay0", "FreshBoost"], old[ds, "delay90", "FreshBoost"],
+                             new[ds, "delay90", "FreshBoost-cutoff"]))
+        print("log loss at 90 days", ds, "lost", round(b - a, 4), "clock recovers", round(b - c, 4))
+        com(f"clockLossLost{KEY[ds]}", f"{b - a:.3f}")
+        com(f"clockLossGain{KEY[ds]}", f"{b - c:.3f}")
+        com(f"clockLossShare{KEY[ds]}", f"{100 * (b - c) / (b - a):.0f}")
+
+
 def main(argv):
     rev, mac = Path(argv[0]), []
     if len(argv) > 1:
@@ -220,6 +241,7 @@ def main(argv):
     fresh_cost(com)
     resample(com)
     embargo(rev, com)
+    clock_log_loss(rev, com)
     realisations(rev, com)
     (ROOT / "paper/numbers_rev2.tex").write_text("\n".join(mac) + "\n")
 
