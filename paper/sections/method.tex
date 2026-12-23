@@ -30,7 +30,7 @@ The status and spring blocks are updated as follows. All decay is towards zero w
 s_u&\leftarrow s_u+\eta_s\,(s_v-s_u-y), & s_v&\leftarrow s_v-\eta_s\,(s_v-s_u-y),\\
 x_u&\leftarrow x_u-\eta_x f\,\tfrac{x_u-x_v}{\rho}, & x_v&\leftarrow x_v+\eta_x f\,\tfrac{x_u-x_v}{\rho},
 \end{align*}
-where $\rho=\lVert x_u-x_v\rVert$, $f=\rho-0.5$ if $y=+1$ and $f=\min(0,\rho-2)$ if $y=-1$, and the right-hand sides use the values before the update. A step of a position longer than 0.5 is shortened to 0.5. Positions start from independent normal values with standard deviation 0.1, and the potential starts at zero. The shares in the counter block are smoothed by adding one positive and one negative rating.
+where $\rho=\lVert x_u-x_v\rVert+10^{-9}$, $f=\rho-0.5$ if $y=+1$ and $f=\min(0,\rho-2)$ if $y=-1$, and the right-hand sides use the values before the update. A step of a position longer than 0.5 is shortened to 0.5. Positions start from independent normal values with standard deviation 0.1, and the potential starts at zero. The shares in the counter block are smoothed by adding one positive and one negative rating.
 
 The blocks are computed at three time scales: $\tau$ equal to one day, $\tau$ equal to 5\% of the training span, and no decay. Five \emph{gap} features give the logarithm of the time since the last visible rating given by $u$, received by $v$, received by $u$ and given by $v$, and since the last visible event anywhere. A gap is set to $-1$ if there is no such event. They indicate how stale the visible history is, although not exactly: a long time since the last visible event can also be a quiet period. In total there are $3\times43+5=134$ features. Node identifiers are not used, so new nodes need no special treatment.
 
@@ -52,7 +52,9 @@ Let $\mathcal{D}=\{0,1,7,30,90\text{ days},\text{frozen}\}$. Features of all tra
 \end{algorithmic}
 \end{algorithm}
 
-Only the training step depends on the delay. At prediction time the model takes the features that are available and needs no information about the regime. The variant \lag-D receives the logarithm of the true staleness as an additional input: the delay in the finite regimes, and the time since the first hidden event in the frozen one. One pass per regime costs time linear in the number of events apart from the triad block, and the ensemble is trained once.
+Only the training step depends on the delay. At prediction time the model takes the features that are available and needs no information about the regime. The variant \lag-D receives the logarithm of the true staleness as an additional input: the delay $d$ in the finite regimes, and the time $t-T_{\mathrm{fr}}$ since the snapshot in the frozen ones.
+
+\paragraph{Cost.} With $n$ training events, $K=|\mathcal{D}|$ regimes and $p$ features, the training matrix takes $O(Kpn)$ memory, here $6\times134\,n$ numbers. Each pass over the stream takes constant time per event for all blocks except the triads, which cost $O(\min(\deg u,\deg v))$ per query and direction pattern. This part is therefore not linear in $n$ when hubs grow with the network, and the cap of 5{,}000 neighbours bounds it only when both endpoints exceed the cap. Table~\ref{tab:cost} gives measured times and memory.
 
 \subsection{The same recipe for a neural model}\label{sec:dygdelay}
 The training scheme is not tied to trees. We apply it to DyGFormer~\cite{yu2023dygformer}, which encodes the recent neighbours of both endpoints together with the elapsed times. In each epoch every training event draws a regime from $\pi$, and its neighbour sequences are cut at the corresponding time. The query time given to the time encoder stays the true one, so the elapsed times show the delay. The checkpoint is chosen by the mean validation AUC over $\mathcal{D}$. We call this model DyGFormer-delay.

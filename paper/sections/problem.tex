@@ -7,7 +7,15 @@ A predictor in use may not have the complete record up to $t$, for instance beca
 \begin{equation}
   \mathcal{H}_d(t)=\{\,e_i : t_i+d<t\,\}.
 \end{equation}
-Events at the query's own timestamp are never visible, also when $d=0$. All of the content of a hidden event is hidden: its endpoints, its time and its sign. We also use a \emph{frozen} regime, in which $\mathcal{H}$ stops at the end of the training period and is never updated. In the frozen regime the effective delay grows as the query moves away from the training period. Figure~\ref{fig:problem} illustrates the setting.
+Events at the query's own timestamp are never visible, also when $d=0$. All of the content of a hidden event is hidden: its endpoints, its time and its sign. We also use a \emph{frozen} regime, in which the history is a snapshot taken at a known time $T_{\mathrm{fr}}$, here the end of the training period, and is never updated:
+\begin{equation}
+  \mathcal{H}_{\mathrm{fr}}(t)=\{\,e_i : t_i\le T_{\mathrm{fr}}\,\},\qquad t>T_{\mathrm{fr}}.
+\end{equation}
+This is not the limit of a large constant delay, which would leave an empty history. It corresponds to a delay $t-T_{\mathrm{fr}}$ that grows with the time of the query.
+
+Three kinds of staleness should be kept apart. The \emph{observation delay} limits which events have reached the system. \emph{Model staleness} means that events have arrived but the parameters or the memory of a model have not been updated with them. A long \emph{forecast horizon} means that the predicted event lies far ahead of the time at which the prediction is made; here the query is made at the time of the event. This paper studies the first. The delay applies to the history from which features, memories and neighbourhoods are built. Parameters are fitted once on the training part. In all our experiments with finite delays, the visibility cutoff $t-d$ of every test query lies after the end of the training part, so no parameter depends on a training event that would still be hidden at the time of the query.
+
+More generally, event $i$ may arrive with its own delay $D_i\ge 0$, and the visible history is $\{e_i: t_i+D_i<t\}$. The constant delay is the special case $D_i=d$. We use it for the main study because one number describes it, and we test random delays, periodic updates and delays that depend on the sign in Section~\ref{sec:arrival}. Figure~\ref{fig:problem} illustrates the setting.
 
 \begin{figure}[t]\centering
 \input{figures/problem_tikz}
@@ -15,7 +23,7 @@ Events at the query's own timestamp are never visible, also when $d=0$. All of t
 \Description{Two copies of a timeline. In the first all ratings before the query are visible. In the second the ratings of the last d time units, three of them negative, are hidden.}
 \end{figure}
 
-\subsection{Two costs of delay}\label{sec:theory}
+\subsection{Three costs of delay}\label{sec:theory}
 Let $H(\cdot)$ denote entropy, $I(\cdot;\cdot\mid\cdot)$ conditional mutual information and $\mathrm{KL}$ the Kullback--Leibler divergence. Let $\ell$ be the logarithmic loss, and let $X_d$ denote the visible history together with the query, where the query is a random event of the stream with sign $Y$. For a predictor $f$ let $R_d(f)=\E\,\ell(f(X_d),Y)$, and let $R_d^*=\min_f R_d(f)$ over all measurable predictors of $X_d$. The minimiser is the conditional distribution $p_d^*(\cdot\mid X_d)$. The first statement is standard; we give it to fix terms.
 
 \begin{proposition}[Delay cannot help an optimal predictor]\label{prop:mono}
@@ -29,11 +37,23 @@ Let $f_0$ be any predictor, for instance one trained with fresh histories, and u
 \begin{equation}\label{eq:decomp}
 R_d(f_0)-R_0^*=\underbrace{R_d^*-R_0^*}_{\text{information loss}}+\underbrace{\E\,\mathrm{KL}\bigl(p_d^*(\cdot\mid X_d)\,\|\,f_0(X_d)\bigr)}_{\text{excess risk }\Delta_d(f_0)} .
 \end{equation}
-No training procedure can recover the first term. The second contains everything that is suboptimal about $f_0$ at delay $d$. At $d=0$ it is the ordinary error of a finite-sample, restricted learner. The increase $\Delta_d(f_0)-\Delta_0(f_0)$ reflects the mismatch between the histories $f_0$ was trained on and those it receives: a count of ten recent ratings means one thing when the last minute is included and another when the last month is missing. Neither term is identified from data, but one bound is available. For every predictor $f$,
+No training procedure can recover the first term. The second contains everything that is suboptimal about $f_0$ at delay $d$. A model that reads the history only through features $Z_d=\phi_d(X_d)$ can be suboptimal for two reasons. For $f_0(X_d)=g(Z_d)$,
+\begin{equation}\label{eq:three}
+\Delta_d(f_0)=\underbrace{H(Y\mid Z_d)-H(Y\mid X_d)}_{\text{representation loss}}+\underbrace{\E\,\mathrm{KL}\bigl(p(\cdot\mid Z_d)\,\|\,g(Z_d)\bigr)}_{\text{predictor loss}} .
+\end{equation}
+The first part is information that is still in the visible history but not in the features. The second is information that is in the features but is not used well, for instance because $g$ was trained on fresh histories. At $d=0$ both are the ordinary error of a finite-sample, restricted learner. The increase $\Delta_d(f_0)-\Delta_0(f_0)$ reflects the mismatch between the histories $f_0$ was trained on and those it receives: a count of ten recent ratings means one thing when the last minute is included and another when the last month is missing. None of these terms is identified from data, but one bound is available. For every predictor $f$,
 \begin{equation}\label{eq:bound}
 R_d(f_0)-R_d(f)\le \Delta_d(f_0),
 \end{equation}
-because $R_d(f)\ge R_d^*$. The reduction in log loss obtained by any better predictor at delay $d$ is therefore a lower bound on the avoidable part of the risk of $f_0$. It applies to the whole excess risk, part of which may already be present at delay 0, and not only to the increase caused by the delay. What remains is an upper bound on the information loss, not an estimate of it. Equation~\eqref{eq:decomp} is the usual split of a risk into Bayes risk and divergence, applied to the visible history.
+because $R_d(f)\ge R_d^*$. The reduction in log loss obtained by any better predictor at delay $d$ is therefore a lower bound on the avoidable part of the risk of $f_0$. It applies to the whole excess risk, part of which may already be present at delay 0, and not only to the increase caused by the delay. What remains, $R_d(f)-R_0^*$, is an upper bound on the information loss, not an estimate of it. This needs $R_0^*$, which is unknown. In experiments the reference is the risk of $f_0$ at delay 0 instead, and
+\begin{equation}\label{eq:observed}
+R_d(f)-R_0(f_0)=(R_d^*-R_0^*)+\Delta_d(f)-\Delta_0(f_0).
+\end{equation}
+The part of the observed increase that $f$ does not remove is therefore not an upper bound on the information loss: it can be smaller when $\Delta_0(f_0)>\Delta_d(f)$. Equations~\eqref{eq:decomp} and~\eqref{eq:three} are the usual splits of a risk into Bayes risk and divergence, applied to the visible history.
+
+\paragraph{The clock of the decay.} Features with exponential decay give one case in which the predictor loss can be isolated. Such features weight an event at $t_i$ by $\exp(-(t-t_i)/\tau)$, so under a delay $d$ every visible event has lost at least the factor $\exp(-d/\tau)$, which is $10^{-3}$ for $d=7$ days and $\tau=1$ day. The features then shrink also for the events that are still visible. If the age is measured from the cutoff $t-d$ instead of the query time $t$, every weight is multiplied by $\exp(d/\tau)$. For a fixed $d$ this is an invertible change of the features (apart from rounding), so both versions carry the same information about $Y$, and the information loss and the representation loss are the same. Any difference in risk between two models that differ only in this clock is therefore predictor loss. We use this in Section~\ref{sec:clock}.
+
+\paragraph{Training over several delays.} The next observation motivates training on a mixture of delays; it is not a guarantee for the method below.
 
 \begin{proposition}[Mixing observed delays has no cost for an unrestricted learner]\label{prop:mix}
 Let the training delay $D$ be drawn from a distribution $\pi$ with finite support $\mathcal{D}$, independently of the stream, and let $f$ observe $(X_D,D)$. Under the logarithmic loss, the minimiser of $\sum_{d\in\mathcal{D}}\pi_d R_d(f(\cdot,d))$ over all measurable $f$ satisfies $f(\cdot,d)=p_d^*$ almost surely for every $d$ with $\pi_d>0$. If $f$ observes $X_D$ only, the minimal mixture risk is larger by exactly $I(Y;D\mid X_D)$.
@@ -42,4 +62,4 @@ Let the training delay $D$ be drawn from a distribution $\pi$ with finite suppor
 With $D$ as input the sum separates over $d$, and each term is minimised by $p_d^*$. Without it the minimal risk is $H(Y\mid X_D)$ instead of $H(Y\mid X_D,D)$, and the difference is $I(Y;D\mid X_D)$.
 \end{proof}
 
-Proposition~\ref{prop:mix} is elementary, and it says only that the training objective creates no conflict between delays when the delay is observed. A real learner sees a finite sample and a fixed set of features, and may not see $D$. For such a learner mixing can cost accuracy at a given delay, or gain some by acting as augmentation. We measure both, and we also test a variant that receives the delay as an input (Section~\ref{sec:results}).
+Proposition~\ref{prop:mix} is elementary, and it says only that the training objective creates no conflict between delays when the delay is observed. A real learner sees a finite sample and a fixed set of features, and may not see $D$; \lag{} does not. For such a learner mixing can cost accuracy at a given delay, or gain some by acting as augmentation. We measure both, and we also test a variant that receives the delay as an input (Section~\ref{sec:results}).
