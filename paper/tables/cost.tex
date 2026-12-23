@@ -1,24 +1,24 @@
 \begin{table}[t]\centering\footnotesize\setlength{\tabcolsep}{4pt}
-\caption{Cost on one thread of an Intel Xeon Processor at 2.30GHz. Features: replay of the whole stream, once for \fresh{} and once per regime for \lag. Query: mean time per test query, features included. Memory: peak of the training process.}\label{tab:cost}
+\caption{Cost on one thread of an Intel Xeon Processor at 2.30GHz. Features: replay of the whole stream, once for \fresh{} and once per regime for \lag. Query: replay time per event plus prediction time per query. Memory: peak of the training process.}\label{tab:cost}
 \begin{tabular}{lrlrrrr}\toprule
 Network & Training events & Model & Features (s) & Fit (s) & Query (ms) & Memory (GB)\\\midrule
-Bitcoin-Alpha & 16{,}940 & CausalLR & 0.7 & 0.1 & 0.19 & 0.4\\
- &  & \fresh & 1.9 & 5.7 & 0.64 & 0.5\\
- &  & \lag & 9.6 & 5.4 & 0.64 & 0.6\\
-Bitcoin-OTC & 24{,}914 & CausalLR & 1.6 & 0.1 & 0.30 & 0.4\\
- &  & \fresh & 4.8 & 8.7 & 0.95 & 0.6\\
- &  & \lag & 24.9 & 8.4 & 0.95 & 0.7\\
-Wiki-RfA & 124{,}025 & CausalLR & 9.0 & 0.3 & 0.34 & 0.5\\
- &  & \fresh & 27.3 & 53.0 & 1.06 & 0.9\\
- &  & \lag & 135.1 & 48.4 & 1.06 & 1.7\\
-Reddit & 200{,}593 & CausalLR & 18.9 & 0.7 & 0.44 & 0.6\\
- &  & \fresh & 51.3 & 93.9 & 1.16 & 1.2\\
- &  & \lag & 285.0 & 88.0 & 1.16 & 2.3\\
-Epinions & 183{,}361 & CausalLR & 8.2 & 0.4 & 0.21 & 0.6\\
- &  & \fresh & 26.0 & 68.0 & 0.74 & 1.1\\
- &  & \lag & 144.3 & 65.0 & 0.74 & 2.3\\
-Reddit titles & 346{,}832 & CausalLR & 48.6 & 2.0 & 0.65 & 0.8\\
- &  & \fresh & 152.0 & 168.7 & 1.60 & 1.7\\
- &  & \lag & 806.3 & 167.6 & 1.61 & 3.8\\
+Bitcoin-Alpha & 16{,}940 & CausalLR & 0.7 & 0.1 & 0.03 & 0.4\\
+ &  & \fresh & 1.9 & 5.7 & 0.14 & 0.5\\
+ &  & \lag & 9.6 & 5.4 & 0.14 & 0.6\\
+Bitcoin-OTC & 24{,}914 & CausalLR & 1.6 & 0.1 & 0.05 & 0.4\\
+ &  & \fresh & 4.8 & 8.7 & 0.19 & 0.6\\
+ &  & \lag & 24.9 & 8.4 & 0.18 & 0.7\\
+Wiki-RfA & 124{,}025 & CausalLR & 9.0 & 0.3 & 0.05 & 0.5\\
+ &  & \fresh & 27.3 & 53.0 & 0.20 & 0.9\\
+ &  & \lag & 135.1 & 48.4 & 0.20 & 1.7\\
+Reddit & 200{,}593 & CausalLR & 18.9 & 0.7 & 0.07 & 0.6\\
+ &  & \fresh & 51.3 & 93.9 & 0.21 & 1.2\\
+ &  & \lag & 285.0 & 88.0 & 0.21 & 2.3\\
+Epinions & 183{,}361 & CausalLR & 8.2 & 0.4 & 0.03 & 0.6\\
+ &  & \fresh & 26.0 & 68.0 & 0.15 & 1.1\\
+ &  & \lag & 144.3 & 65.0 & 0.15 & 2.3\\
+Reddit titles & 346{,}832 & CausalLR & 48.6 & 2.0 & 0.10 & 0.8\\
+ &  & \fresh & 152.0 & 168.7 & 0.28 & 1.7\\
+ &  & \lag & 806.3 & 167.6 & 0.28 & 3.8\\
 \bottomrule\end{tabular}
 \end{table}

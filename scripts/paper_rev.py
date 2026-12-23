@@ -16,6 +16,7 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 import pandas as pd
+from sklearn.metrics import average_precision_score
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -185,7 +186,7 @@ def calibration(dirs):
             q = 1 / (1 + np.exp(-(a * np.log(c / (1 - c)) + b)))
             ll = lambda r: float(-np.mean(np.where(y == 1, np.log(np.clip(r, 1e-7, 1)), np.log(np.clip(1 - r, 1e-7, 1)))))  # noqa: E731
             rows.append(dict(dataset=ds, state=st, model=m, seed=s, slope=a, log_loss=ll(p), log_loss_cal=ll(q),
-                             brier=np.mean((p - y) ** 2), brier_cal=np.mean((q - y) ** 2)))
+                             ap_neg=average_precision_score(1 - y, 1 - p), brier=np.mean((p - y) ** 2), brier_cal=np.mean((q - y) ** 2)))
     C = pd.DataFrame(rows)
     C.to_csv(ROOT / "results/lag/calibration.csv", index=False)
     return C
@@ -198,28 +199,28 @@ def cost_table(files):
     L = [r"\begin{table}[t]\centering\footnotesize\setlength{\tabcolsep}{4pt}",
          r"\caption{Cost on one thread of an " + c[nets[0][0]]["cpu_model"].replace("(R)", "").replace("@", "at")
          + r". Features: replay of the whole stream, once for \fresh{} and once per regime for \lag. Query: "
-         r"mean time per test query, features included. Memory: peak of the training process.}\label{tab:cost}",
+         r"replay time per event plus prediction time per query. Memory: peak of the training process.}\label{tab:cost}",
          r"\begin{tabular}{lrlrrrr}\toprule",
          r"Network & Training events & Model & Features (s) & Fit (s) & Query (ms) & Memory (GB)\\\midrule"]
     for ds, name in nets:
         for m, lab in (("CausalLR", "CausalLR"), ("FreshBoost", r"\fresh"), ("LagBoost", r"\lag")):
             r = c[ds]["models"][m]
+            replay = (r['predict_per_1000_incl_features_s'] - r['predict_per_1000_excl_features_s']) * c[ds]['n_test'] / 1000
+            query_ms = 1000 * replay / c[ds]['rows'] + r['predict_per_1000_excl_features_s']
             head = f"{name} & {c[ds]['n_train']:,}".replace(",", "{,}") if m == "CausalLR" else " & "
             L.append(f"{head} & {lab} & {r['training_features_s']:.1f} & {r['fit_s']:.1f} & "
-                     f"{r['predict_per_1000_incl_features_s']:.2f} & {r['peak_rss_mb'] / 1024:.1f}" + r"\\")
+                     f"{query_ms:.2f} & {r['peak_rss_mb'] / 1024:.1f}" + r"\\")
     (ROOT / "paper/tables/cost.tex").write_text("\n".join(L + [r"\bottomrule\end{tabular}", r"\end{table}"]) + "\n")
     return [r["models"]["LagBoost"]["fit_plus_features_s"] for r in c.values()]
 
 
 def calib_table(C, com):
-    g = C.groupby(["dataset", "state", "model"])[["log_loss", "log_loss_cal"]].mean()
-    S = pd.read_csv(ROOT / "results/lag/metrics_summary.csv")
-    ap = S[S.metric == "ap_neg"].set_index(["dataset", "state", "model"])["mean"].to_dict()
+    g = C.groupby(["dataset", "state", "model"])[["log_loss", "log_loss_cal", "ap_neg"]].mean()
     names = [("STEM-full", "CausalLR"), ("STEM-N", "CausalNN"), ("SignDyG-reimpl-noPW", "SignDyG (no class weight)"),
              ("SignDyG-reimpl-noPW-delay", "SignDyG-delay"), ("FreshBoost", r"\fresh"), ("LagBoost", r"\lag")]
     L = [r"\begin{table}[!ht]\centering\footnotesize\setlength{\tabcolsep}{4pt}",
          r"\caption{Log loss before and after Platt scaling on validation predictions of the same regime, and average precision "
-         r"with negatives as the target class (not affected by the scaling), at delay 0 and 90 days.}\label{tab:calib}",
+         r"with negatives as the target class (not affected by the scaling), at delay 0 and 90 days. Means over three seeds; one seed for SignDyG on Wiki-RfA and Reddit.}\label{tab:calib}",
          r"\begin{tabular}{lrrrrrr}\toprule", r" & \multicolumn{3}{c}{Delay 0} & \multicolumn{3}{c}{90 days}\\\cmidrule(lr){2-4}\cmidrule(l){5-7}",
          r"Model & Log loss & scaled & AP (neg) & Log loss & scaled & AP (neg)\\\midrule"]
     for ds, name in SIX_NETS[:4]:
@@ -230,7 +231,7 @@ def calib_table(C, com):
             c = []
             for st in ("delay0", "delay90"):
                 r = g.loc[(ds, st, m)]
-                c += [f"{r.log_loss:.3f}", f"{r.log_loss_cal:.3f}", f"{ap.get((ds, st, m), np.nan):.3f}"]
+                c += [f"{r.log_loss:.3f}", f"{r.log_loss_cal:.3f}", f"{r.ap_neg:.3f}"]
                 key = {"SignDyG-reimpl-noPW": "Sdg", "LagBoost": "Lag"}.get(m)
                 if key:
                     com(f"calRaw{key}{KEY[ds]}{WORD[st]}", f"{r.log_loss:.3f}")

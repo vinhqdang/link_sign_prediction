@@ -41,7 +41,7 @@ No training procedure can recover the first term. The second contains everything
 \begin{equation}\label{eq:three}
 \Delta_d(f_0)=\underbrace{H(Y\mid Z_d)-H(Y\mid X_d)}_{\text{representation loss}}+\underbrace{\E\,\mathrm{KL}\bigl(p(\cdot\mid Z_d)\,\|\,g(Z_d)\bigr)}_{\text{predictor loss}} .
 \end{equation}
-The first part is information that is still in the visible history but not in the features. The second is information that is in the features but is not used well, for instance because $g$ was trained on fresh histories. At $d=0$ both are the ordinary error of a finite-sample, restricted learner. The increase $\Delta_d(f_0)-\Delta_0(f_0)$ reflects the mismatch between the histories $f_0$ was trained on and those it receives: a count of ten recent ratings means one thing when the last minute is included and another when the last month is missing. None of these terms is identified from data, but one bound is available. For every predictor $f$,
+The first part is information that is still in the visible history but not in the features. The second is information that is in the features but is not used well, for instance because $g$ was trained on fresh histories. At $d=0$ both are the ordinary error of a finite-sample, restricted learner. The increase $\Delta_d(f_0)-\Delta_0(f_0)$ includes the effect of the mismatch between the histories $f_0$ was trained on and those it receives: a count of ten recent ratings means one thing when the last minute is included and another when the last month is missing. None of these terms is identified from data, but one bound is available. For every predictor $f$,
 \begin{equation}\label{eq:bound}
 R_d(f_0)-R_d(f)\le \Delta_d(f_0),
 \end{equation}
