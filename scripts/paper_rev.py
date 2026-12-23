@@ -157,16 +157,24 @@ def restore_figure(val):
 
 
 def platt(p, y):
-    """Two-parameter logistic recalibration on logits (Newton steps)."""
+    """Two-parameter logistic recalibration on logits (Newton steps with backtracking: a step is
+    halved until the validation log loss does not rise)."""
     x = np.log(np.clip(p, 1e-7, 1 - 1e-7) / (1 - np.clip(p, 1e-7, 1 - 1e-7)))
     X, b = np.c_[x, np.ones_like(x)], np.array([1.0, 0.0])
-    for _ in range(100):
+
+    def loss(c):
+        return float(np.sum(np.logaddexp(0, X @ c) - y * (X @ c)))
+
+    cur = loss(b)
+    for _ in range(200):
         q = 1 / (1 + np.exp(-np.clip(X @ b, -35, 35)))
         g, H = X.T @ (y - q), (X * (q * (1 - q))[:, None]).T @ X + 1e-6 * np.eye(2)
         step = np.linalg.solve(H, g)
-        b = b + step / max(1.0, np.abs(step).max() / 2)
-        if np.abs(step).max() < 1e-9:
+        while loss(b + step) > cur and np.abs(step).max() > 1e-10:
+            step = step / 2
+        if np.abs(step).max() < 1e-9 or loss(b + step) > cur:
             break
+        b, cur = b + step, loss(b + step)
     return b
 
 
