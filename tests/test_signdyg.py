@@ -278,3 +278,325 @@ def test_end_to_end_synthetic_one_epoch(tmp_path, monkeypatch):
     monkeypatch.setattr(dg, "REFERENCE_DIR", tmp_path / "ref")
     assert dg.check_reference("synthetic", ctx.y01[ctx.te], subset_masks(ctx)) is True
     np.testing.assert_array_equal(npz["y"].astype(np.int64), ctx.y01[ctx.te])
+
+
+# ---------------------------------------------------------------------------
+# Observation-delay regimes (--eval-delays, --train-delays)
+# ---------------------------------------------------------------------------
+
+def _daily_stream(seed=0, n_nodes=10, m=300):
+    """Signed stream over 30 days with hourly time stamps (many ties), so that the 1 and 7 day
+    delays hide real history. Times are int seconds, as in the dataset frames."""
+    rng = np.random.default_rng(seed)
+    src = rng.integers(0, n_nodes, m)
+    dst = (src + rng.integers(1, n_nodes, m)) % n_nodes
+    sign = np.where(rng.random(m) < 0.6, 1, -1)
+    times = np.sort(rng.integers(0, 30 * 24, m)) * 3600
+    return src.astype(np.int64), dst.astype(np.int64), sign.astype(np.int64), times.astype(np.int64), n_nodes
+
+
+def _cut(times, row):
+    """First row of the time group of ``row``: a valid chronological cut."""
+    return int(np.searchsorted(times, times[row], side="left"))
+
+
+def _limits_for(times, c1, regime):
+    from lsp import lag  # lazy: lsp.lag imports lightgbm and numba
+    return lag.regime_limits(times, c1, regime)
+
+
+def test_limit_must_be_within_the_strict_before_cut():
+    src, dst, sign, times, n = _daily_stream(seed=1, m=60)
+    lo = np.searchsorted(times.astype(float), times.astype(float), side="left")
+    with pytest.raises(ValueError, match="limit"):
+        sd.precompute_sequences(src, dst, sign, times.astype(float), n, 8, limit=lo + 1)
+    with pytest.raises(ValueError, match="limit"):
+        sd.precompute_sequences(src, dst, sign, times.astype(float), n, 8, limit=lo[:-1])
+    with pytest.raises(ValueError, match="limit"):
+        sd.precompute_sequences(src, dst, sign, times.astype(float), n, 8, limit=lo * 0 - 1)
+
+
+def test_delay0_limit_is_the_strict_before_cut_and_arrays_are_unchanged():
+    """delay0 limits equal lo, so limit=lo and limit=None give the same arrays (the stream
+    protocol). The cache file name and fingerprint of delay0 are those of the stream-only cache."""
+    src, dst, sign, times, n = _daily_stream(seed=2)
+    tf = times.astype(float)
+    lo = np.searchsorted(tf, tf, side="left")
+    np.testing.assert_array_equal(_limits_for(times, _cut(times, 150), "delay0"), lo)
+    a0, _ = sd.precompute_sequences(src, dst, sign, tf, n, 10)
+    a1, _ = sd.precompute_sequences(src, dst, sign, tf, n, 10, limit=lo)
+    for k in sd.SEQ_FIELDS:
+        np.testing.assert_array_equal(a0[k], a1[k], err_msg=k)
+    fp_old = sd._fingerprint(src, dst, sign, tf, n, 10)
+    assert fp_old == sd._fingerprint(src, dst, sign, tf, n, 10, "delay0", None)
+    assert sd.regime_history_limit(None, 0, "delay0") is None
+
+
+@pytest.mark.parametrize("regime", ["delay1", "delay7", "delay30", "delay90", "delayfrozen"])
+def test_regime_histories_hold_only_visible_events_with_true_gaps(regime):
+    src, dst, sign, times, n = _daily_stream(seed=3)
+    history = 12
+    c1 = _cut(times, 200)
+    limit = _limits_for(times, c1, regime)
+    tf = times.astype(float)
+    arr, _ = sd.precompute_sequences(src, dst, sign, tf, n, history, limit=limit)
+    assert np.any(limit < np.searchsorted(tf, tf, side="left"))  # the regime really hides events
+    for i in range(len(times)):
+        for slot, node in ((0, int(src[i])), (1, int(dst[i]))):
+            visible = [r for r in range(limit[i]) if node in (src[r], dst[r])]
+            expect = visible[-(history - 1):]
+            assert _event_rows(arr["eid"][slot, i]) == set(expect)
+            got_order = [int(e) - 1 for e in arr["eid"][slot, i, 1:] if e > 0]
+            assert got_order == expect
+        has = arr["eid"][2:, i] > 0
+        rows = arr["eid"][2:, i].astype(np.int64) - 1
+        gaps = arr["dt"][2:, i][has]
+        assert np.all(gaps == (tf[i] - tf[rows[has]]).astype(np.float32))  # true elapsed time
+        assert np.all(arr["dt"][2:, i][~has] == 0)
+
+
+@pytest.mark.parametrize("regime", ["delay1", "delay7", "delayfrozen"])
+def test_hidden_events_cannot_reach_a_sequence(regime):
+    """Changing the endpoints and sign of the first hidden event of a row leaves that row's
+    sequences unchanged, so nothing hidden under the regime enters the history."""
+    src, dst, sign, times, n = _daily_stream(seed=4)
+    history = 12
+    tf = times.astype(float)
+    c1 = _cut(times, 200)
+    limit = _limits_for(times, c1, regime)
+    lo = np.searchsorted(tf, tf, side="left")
+    base, _ = sd.precompute_sequences(src, dst, sign, tf, n, history, limit=limit)
+    rows = [i for i in range(len(times)) if limit[i] < lo[i]][:12]
+    assert rows
+    for i in rows:
+        j = int(limit[i])  # first event hidden from row i
+        src2, dst2, sign2 = src.copy(), dst.copy(), sign.copy()
+        src2[j] = (src[j] + 3) % n
+        dst2[j] = (src[j] + 5) % n
+        sign2[j] = -sign[j]
+        pert, _ = sd.precompute_sequences(src2, dst2, sign2, tf, n, history, limit=limit)
+        for k in sd.SEQ_FIELDS:
+            np.testing.assert_array_equal(pert[k][:, i], base[k][:, i], err_msg=f"{k} row {i}")
+
+
+@pytest.mark.parametrize("regime", ["delay1", "delay7"])
+def test_moving_a_visible_event_does_change_the_history(regime):
+    """The perturbation test above is not vacuous: moving a visible event off the endpoint of a
+    row changes that row's branch-A window."""
+    src, dst, sign, times, n = _daily_stream(seed=4)
+    tf = times.astype(float)
+    limit = _limits_for(times, _cut(times, 200), regime)
+    history = 100  # the whole visible window fits, so the event is inside it
+    base, _ = sd.precompute_sequences(src, dst, sign, tf, n, history, limit=limit)
+    done = 0
+    for i in np.flatnonzero(limit > 0)[::7]:
+        touching = [r for r in range(int(limit[i])) if src[i] in (src[r], dst[r])]
+        if not touching:
+            continue
+        j = touching[-1]
+        src2, dst2 = src.copy(), dst.copy()
+        src2[j] = (src[j] + 3) % n
+        dst2[j] = (src[j] + 5) % n
+        pert, _ = sd.precompute_sequences(src2, dst2, sign, tf, n, history, limit=limit)
+        assert not np.array_equal(pert["eid"][0, i], base["eid"][0, i]), f"row {i}"
+        done += 1
+        if done == 3:
+            break
+    assert done == 3
+
+
+def test_frozen_histories_of_validation_and_test_rows_hold_training_events_only():
+    src, dst, sign, times, n = _daily_stream(seed=5)
+    tf = times.astype(float)
+    c1, c2 = _cut(times, 200), _cut(times, 250)
+    limit = _limits_for(times, c1, "delayfrozen")
+    arr, _ = sd.precompute_sequences(src, dst, sign, tf, n, 12, limit=limit)
+    for i in range(c1, len(times)):
+        for slot in range(4):
+            rows = _event_rows(arr["eid"][slot, i])
+            assert all(r < c1 for r in rows), f"row {i} sees a validation or test event"
+    assert np.all(limit[c1:] <= c1)
+    assert c2 > c1
+
+
+def test_mix_draws_are_reproducible_and_follow_mix_p():
+    from lsp import lag
+    a = sd.mix_draws(0, 3, 50000)
+    b = sd.mix_draws(0, 3, 50000)
+    assert torch.equal(a, b)
+    assert not torch.equal(a, sd.mix_draws(0, 4, 50000))
+    assert not torch.equal(a, sd.mix_draws(1, 3, 50000))
+    freq = np.bincount(a.numpy(), minlength=6) / len(a)
+    np.testing.assert_allclose(freq, lag.MIX_P, atol=0.01)
+
+
+def test_mixed_gather_equals_the_per_row_reference():
+    from lsp import lag
+    src, dst, sign, times, n = _daily_stream(seed=6, m=220)
+    tf = times.astype(float)
+    y = (sign > 0).astype(np.int64)
+    history = 10
+    c1 = _cut(times, 150)
+    arrays = []
+    for r in lag.REGIMES:
+        lim = None if r == "delay0" else _limits_for(times, c1, r)
+        a, _ = sd.precompute_sequences(src, dst, sign, tf, n, history, limit=lim)
+        arrays.append(a)
+    mixed = sd._Store(arrays, y, "cpu", names=lag.REGIMES)
+    singles = [sd._Store(a, y, "cpu", names=[r]) for a, r in zip(arrays, lag.REGIMES)]
+    gen = np.random.default_rng(0)
+    idx = torch.from_numpy(gen.integers(0, len(times), 60))
+    reg = torch.from_numpy(gen.integers(0, 6, 60))
+    got = mixed.gather(idx, reg)
+    for k in range(len(idx)):
+        ref = singles[int(reg[k])].gather(idx[k:k + 1])
+        for f in sd.SEQ_FIELDS:
+            torch.testing.assert_close(got[f][:, k:k + 1], ref[f], rtol=0, atol=0)
+    with pytest.raises(ValueError):
+        mixed.gather(idx)  # several regimes need the regime index
+
+
+def _run_setup(mixed: bool, history: int = 12, seed_stream: int = 7):
+    """Daily stream with a split, six or one regime store, and the arguments of run_model."""
+    from lsp import lag
+    src, dst, sign, times, n = _daily_stream(seed=seed_stream, m=300)
+    df = _df(src, dst, sign, times)
+    split = stream_split(df)
+    g = dg.build_graph(df, n, split)
+    y = g["y"]
+
+    def loader(regime):
+        lim = sd.regime_history_limit(df, split["c1"], regime)
+        arr, _ = sd.precompute_sequences(src, dst, sign, g["times"], n, history, limit=lim)
+        return arr
+
+    names = lag.REGIMES if mixed else ("delay0",)
+    store = sd._Store.from_loader(names, loader, y, "cpu")
+
+    def load_regime(regime):
+        return sd._Store.from_loader([regime], loader, y, "cpu")
+
+    args = SimpleNamespace(epochs=3, patience=20, max_train_batches=2, save_preds=True,
+                           no_evidence=False, no_bte=False, history=history, no_pos_weight=False,
+                           train_delays=mixed, eval_names=["delay0", "delay1", "delayfrozen"])
+    return df, n, split, g, store, load_regime, args
+
+
+def _frame(rows):
+    return pd.DataFrame(rows).drop(columns=[c for c in pd.DataFrame(rows).columns
+                                            if "fit" in c or c.endswith("_s")], errors="ignore")
+
+
+@pytest.mark.parametrize("mixed", [False, True])
+def test_resumed_run_equals_uninterrupted_run(tmp_path, monkeypatch, mixed):
+    torch.set_num_threads(1)
+    df, n, split, g, store, load_regime, args = _run_setup(mixed)
+    ctx = dg.make_ctx(df, n, split, 0, 0.0)
+    nv = 6 if mixed else 1
+    name = sd.model_name(True, True) + ("-delay" if mixed else "")
+
+    out_a = tmp_path / "a"
+    out_a.mkdir()
+    rows_a = sd.run_model("daily", store, g, ctx, split, 0, args, "cpu", out_a, 0.0, load_regime)
+
+    # the process dies in the first validation pass of epoch 3: epochs 1 and 2 are on disk
+    real_predict = sd.predict
+    calls = {"n": 0}
+
+    def dies_in_epoch_3(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 2 * nv + 1:
+            raise RuntimeError("interrupted")
+        return real_predict(*a, **k)
+
+    out_b = tmp_path / "b"
+    out_b.mkdir()
+    monkeypatch.setattr(sd, "predict", dies_in_epoch_3)
+    with pytest.raises(RuntimeError, match="interrupted"):
+        sd.run_model("daily", store, g, ctx, split, 0, args, "cpu", out_b, 0.0, load_regime)
+    monkeypatch.setattr(sd, "predict", real_predict)
+    ck = torch.load(out_b / f"ckpt_daily_{name}_s0.pt", weights_only=False)
+    assert ck["epoch"] == 2 and not ck["stopped"]
+
+    rows_b = sd.run_model("daily", store, g, ctx, split, 0, args, "cpu", out_b, 0.0, load_regime)
+    pd.testing.assert_frame_equal(_frame(rows_a), _frame(rows_b))
+    for sub in ("preds", "preds_val"):
+        files = sorted(p.name for p in (out_a / sub).glob("*.npz"))
+        assert files and files == sorted(p.name for p in (out_b / sub).glob("*.npz"))
+        for f in files:
+            with np.load(out_a / sub / f) as za, np.load(out_b / sub / f) as zb:
+                assert set(za.files) == set(zb.files)
+                for k in za.files:
+                    np.testing.assert_array_equal(za[k], zb[k], err_msg=f"{sub}/{f}/{k}")
+    ck_b = torch.load(out_b / f"ckpt_daily_{name}_s0.pt", weights_only=False)
+    assert ck_b["epoch"] == 3
+
+
+def test_resume_file_with_other_settings_is_ignored_with_a_warning(tmp_path, caplog):
+    torch.set_num_threads(1)
+    df, n, split, g, store, load_regime, args = _run_setup(False)
+    ctx = dg.make_ctx(df, n, split, 0, 0.0)
+    out = tmp_path / "o"
+    out.mkdir()
+    sd.run_model("daily", store, g, ctx, split, 0, args, "cpu", out, 0.0, load_regime)
+    other = SimpleNamespace(**{**vars(args), "max_train_batches": 1, "epochs": 2})
+    with caplog.at_level("WARNING"):
+        sd.run_model("daily", store, g, ctx, split, 0, other, "cpu", out, 0.0, load_regime)
+    assert any("different configuration" in r.getMessage() for r in caplog.records)
+
+
+def _daily_df_and_n():
+    src, dst, sign, times, n = _daily_stream(seed=11, m=400)
+    return _df(src, dst, sign, times), n
+
+
+def _cli(monkeypatch, tmp_path, df, n, extra):
+    monkeypatch.setattr(sd, "load_dataset", lambda name: (df, n))
+    monkeypatch.setattr(sd.dg, "check_reference", lambda *a, **k: True)  # no reference here
+    out = tmp_path / "out"
+    argv = ["--dataset", "synthetic", "--seeds", "0", "--out", str(out),
+            "--cache-dir", str(tmp_path / "cache"), "--epochs", "2", "--max-train-batches", "3",
+            "--history", "12", "--save-preds"] + extra
+    assert sd.main(argv) == 0
+    return out
+
+
+def test_cli_eval_delays_writes_one_row_set_and_predictions_per_regime(tmp_path, monkeypatch):
+    torch.set_num_threads(1)
+    df, n = _daily_df_and_n()
+    c = stream_split(df)
+    out = _cli(monkeypatch, tmp_path, df, n, ["--eval-delays", "0", "1", "7", "30", "90", "frozen"])
+    res = pd.read_csv(out / "results.csv")
+    assert set(res["model"]) == {"SignDyG-reimpl"}
+    states = {"stream", "delay0", "delay1", "delay7", "delay30", "delay90", "delayfrozen"}
+    assert set(res["state"]) == states
+    for st in states:
+        assert (out / "preds" / f"synthetic_{st}_SignDyG-reimpl_s0.npz").exists()
+        with np.load(out / "preds_val" / f"synthetic_{st}_SignDyG-reimpl_s0.npz") as z:
+            assert set(z.files) == {"p", "y"} and len(z["p"]) == c["c2"] - c["c1"]
+    assert (out / "ckpt_synthetic_SignDyG-reimpl_s0.pt").exists()
+
+
+def test_cli_train_delays_uses_the_mixture_and_the_delay_suffix(tmp_path, monkeypatch):
+    torch.set_num_threads(1)
+    df, n = _daily_df_and_n()
+    out = _cli(monkeypatch, tmp_path, df, n, ["--train-delays"])
+    res = pd.read_csv(out / "results.csv")
+    model = "SignDyG-reimpl-delay"
+    assert set(res["model"]) == {model}
+    states = {"stream", "delay0", "delay1", "delay7", "delay30", "delay90", "delayfrozen"}
+    assert set(res["state"]) == states  # --train-delays alone evaluates the six regimes
+    for st in states:
+        assert (out / "preds" / f"synthetic_{st}_{model}_s0.npz").exists()
+        assert (out / "preds_val" / f"synthetic_{st}_{model}_s0.npz").exists()
+    assert (out / f"ckpt_synthetic_{model}_s0.pt").exists()
+
+
+def test_cli_eval_only_loads_other_regimes_and_keeps_the_plain_name(tmp_path, monkeypatch):
+    torch.set_num_threads(1)
+    df, n = _daily_df_and_n()
+    out = _cli(monkeypatch, tmp_path, df, n, ["--eval-delays", "0", "frozen"])
+    res = pd.read_csv(out / "results.csv")
+    assert set(res["model"]) == {"SignDyG-reimpl"}
+    assert set(res["state"]) == {"stream", "delay0", "delayfrozen"}
+    assert not any(p.name.startswith("ckpt_") and "delay" in p.name for p in out.iterdir())

@@ -404,21 +404,58 @@ def test_staleness_of_finite_delays_is_the_delay(regime, days):
     np.testing.assert_allclose(col, np.full(len(df), np.log1p(days)), rtol=0, atol=0)
 
 
-def test_staleness_of_frozen_snapshot_is_time_since_first_hidden_event():
+def test_staleness_of_frozen_snapshot_is_time_since_snapshot():
+    """Frozen staleness is t_i - T_freeze, T_freeze being the time of the last visible event
+    (the stream start T[0] when no event is visible)."""
     df, _, c1 = _live_stream()
     T = df["time"].to_numpy()
     lim = regime_limits(T, c1, "delayfrozen")
     col = lag.staleness_column(T, c1, "delayfrozen")
     expected = []
     for i in range(len(T)):
-        if lim[i] == len(T):
-            expected.append(0.0)
-        else:
-            expected.append(max(0, T[i] - T[lim[i]]) / lag.DAY)
+        t_freeze = T[lim[i] - 1] if lim[i] > 0 else T[0]
+        expected.append(max(0, T[i] - t_freeze) / lag.DAY)
     np.testing.assert_allclose(col, np.log1p(np.asarray(expected)), rtol=0, atol=1e-12)
     assert col.min() >= 0 and col.max() > 0
+    assert np.any(lim == 0) and np.any(lim > 0)  # both branches of freeze_time are exercised
+    np.testing.assert_array_equal(lag.freeze_time(T, lim)[lim > 0], T[lim[lim > 0] - 1])
     with pytest.raises(ValueError):
         lag.staleness_column(T, c1, "delay2")
+
+
+def test_staleness_ignores_timestamps_of_hidden_events():
+    """With the limits fixed, moving the timestamps of events hidden from row i (order kept)
+    leaves row i's staleness unchanged. Its own time, the last visible event and, for an empty
+    snapshot, the stream start are the only timestamps it may read."""
+    df, _, c1 = _live_stream()
+    T = df["time"].to_numpy()
+    m = len(T)
+    lim = regime_limits(T, c1, "delayfrozen")
+    col = lag.staleness_column(T, c1, "delayfrozen", limit=lim)
+    rng = np.random.default_rng(11)
+    rows = sorted(set([0, 1, c1 - 1, c1, c1 + 1, m - 1] + list(rng.choice(m, 20, replace=False))))
+    for i in rows:
+        for _ in range(3):
+            T2 = T.copy()
+            lo = int(lim[i])
+            ref_idx = lo - 1 if lo > 0 else 0
+            # events between the snapshot and row i (hidden, earlier than i): squeeze into
+            # [T_freeze, T[i]] by a monotone integer map; the snapshot event itself stays put
+            base = T[ref_idx]
+            for j in range(max(lo, ref_idx + 1), i):
+                T2[j] = base + (T[j] - base) // 2
+            # hidden events after row i: shift all of them by one common positive amount
+            shift = int(rng.integers(1, 10 * lag.DAY))
+            T2[i + 1:] = T[i + 1:] + shift
+            assert np.all(np.diff(T2) >= 0)
+            col2 = lag.staleness_column(T2, c1, "delayfrozen", limit=lim)
+            assert col2[i] == col[i], f"row {i}: staleness read a hidden timestamp"
+    # the visible snapshot time is read: moving it changes the staleness of a row that has one
+    i = c1 + 1
+    assert lim[i] > 1
+    T3 = T.copy()
+    T3[lim[i] - 1] -= 1
+    assert lag.staleness_column(T3, c1, "delayfrozen", limit=lim)[i] != col[i]
 
 
 # ---------------------------------------------------------------------------

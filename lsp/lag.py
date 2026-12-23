@@ -331,21 +331,35 @@ def build_stemn_inputs(df: pd.DataFrame, n_nodes: int, c1: int, limit, tau_frac:
     return np.hstack([X, embedding_interactions(E, EMBED_DIM)]), names
 
 
-def staleness_column(times, c1: int, regime: str) -> np.ndarray:
+def freeze_time(T, limit) -> np.ndarray:
+    """Snapshot time of each row: the time of the last visible event, T[limit[i] - 1], which is
+    the snapshot time of the state the row sees. A row with limit 0 sees no event and gets the
+    stream start T[0] (the reference time of the components, as ``build_lag_features`` uses).
+    Only visible event times are read, apart from that stream-start convention."""
+    T = np.asarray(T, dtype=np.int64)
+    lim = np.asarray(limit, dtype=np.int64)
+    if len(T) == 0:
+        return np.zeros(len(lim), dtype=np.int64)
+    last_visible = T[np.maximum(lim - 1, 0)]
+    return np.where(lim > 0, last_visible, T[0]).astype(np.int64)
+
+
+def staleness_column(times, c1: int, regime: str, limit=None) -> np.ndarray:
     """LagBoost-D input column log1p(staleness in days), one value per row under ``regime``.
 
     Finite delays: the staleness of every row is its delay (0 for delay0). ``delayfrozen``:
-    the staleness of row i is t_i - T[limit[i]], the time since the first hidden event at or
-    after its limit, or 0 when no event is hidden (limit[i] == len), clipped at 0.
+    the staleness of row i is t_i - T_freeze(i), where T_freeze = ``freeze_time`` of its
+    limit, the time of the last event in its snapshot (the stream start when the snapshot is
+    empty), clipped at 0. ``limit`` (the ``delayfrozen`` limits) defaults to
+    ``regime_limits(times, c1, regime)``; pass it to hold the visibility fixed.
     """
     T = np.asarray(times, dtype=np.int64)
     m = len(T)
     if regime == "delayfrozen":
         if m == 0:
             return np.zeros(0)
-        lim = regime_limits(T, c1, regime)
-        ref = T[np.minimum(lim, m - 1)]
-        days = np.where(lim < m, np.maximum(T - ref, 0), 0).astype(np.float64) / DAY
+        lim = regime_limits(T, c1, regime) if limit is None else np.asarray(limit, np.int64)
+        days = np.maximum(T - freeze_time(T, lim), 0).astype(np.float64) / DAY
     elif regime in REGIME_DAYS or regime in UNSEEN_DAYS:
         days = np.full(m, float({**REGIME_DAYS, **UNSEEN_DAYS}[regime]))
     else:
@@ -725,6 +739,11 @@ def run_dataset_seed(dataset: str, df_full: pd.DataFrame, n_nodes: int, seed: in
             if getattr(args, "save_preds", False):
                 save_predictions(out, dataset, regime, model, seed, p_te, y_te_all, masks,
                                  tag=split["tag"])
+                vdir = Path(out) / "preds_val"  # for calibration (scripts/paper_rev.py)
+                vdir.mkdir(parents=True, exist_ok=True)
+                tag = f"__{split['tag']}" if split["tag"] else ""
+                np.savez_compressed(vdir / f"{dataset}{tag}_{regime}_{model}_s{seed}.npz",
+                                    p=np.asarray(p_va, dtype=np.float32), y=y01[c1:c2])
         r = new[0]
         LOG.info("RESULT %-18s %-9s seed=%d %s auc=%.4f macro_f1=%.4f fit=%.2fs", dataset, regime,
                  seed, model, r["auc"], r["macro_f1"], fit_s)

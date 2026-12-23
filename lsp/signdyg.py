@@ -2,7 +2,15 @@
 
     python -m lsp.signdyg --dataset bitcoin-alpha --seeds 0 1 2 --device cuda \
         --out results/dyg_signdyg/ --save-preds [--history 32] [--epochs 100] [--patience 20] \
-        [--no-evidence] [--no-bte] [--max-train-batches K]
+        [--no-evidence] [--no-bte] [--max-train-batches K] \
+        [--eval-delays 0 1 7 30 90 frozen] [--train-delays]
+
+``--eval-delays`` evaluates the kept checkpoint under each observation-delay regime of
+``lsp.lag`` (rows named delay<D> / delayfrozen, history limits from ``lsp.lag.regime_limits``).
+``--train-delays`` trains on the mixture of the six regimes (``lsp.lag.MIX_P``, drawn per training
+row and epoch) and selects the checkpoint on the mean validation AUC and AP over the six regimes;
+the model is named ``...-delay``. Each run writes ``ckpt_<ds>_<model>_s<seed>.pt`` after every
+epoch and resumes from it when its settings match.
 
 Scope. This module implements the sign prediction task (Section 3.5.1) of the paper: a binary
 classifier of the sign of an existing event, trained with BCE and pos_weight. The cascade
@@ -44,6 +52,7 @@ output, so the choice of left or right padding is immaterial.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import logging
 import sys
@@ -138,12 +147,17 @@ def _anchors(rows, nbs, other_nbs, mark, self_node, other_node):
 
 
 def precompute_sequences(src0: np.ndarray, dst0: np.ndarray, sign: np.ndarray, times: np.ndarray,
-                         n_nodes: int, history: int) -> tuple[dict, float]:
+                         n_nodes: int, history: int, limit: np.ndarray | None = None
+                         ) -> tuple[dict, float]:
     """Sequences, BTE and CNE counts for every event of the stream.
 
     src0, dst0: 0-based endpoints (time-sorted); sign: +1/-1; times: time relative to the stream
     start (float64, non-decreasing). Returns the arrays of shape (4, m, N) for eid, nid, dt and
     (4, m, N, 2) for bte and cne, in the sequence order A_u, A_v, B_u, B_v, and the seconds spent.
+
+    limit: per row i, the history is the events with row index < limit[i]. The default is the
+    strict-before cut ``lo`` (the stream protocol). A delay regime passes a smaller limit, with
+    the same time gaps dt = t_i - t_event. Every limit must satisfy 0 <= limit <= lo.
     """
     t_begin = time.perf_counter()
     if history < 2:
@@ -167,6 +181,15 @@ def precompute_sequences(src0: np.ndarray, dst0: np.ndarray, sign: np.ndarray, t
     np.cumsum(np.bincount(nodes, minlength=n_nodes), out=ptr[1:])
     # first row whose time equals row i's time: rows below it are strictly earlier than t_i
     lo = np.searchsorted(times, times, side="left")
+    if limit is None:
+        limit = lo
+    else:
+        limit = np.asarray(limit, dtype=np.int64)
+        if limit.shape != (m,):
+            raise ValueError("limit must have one entry per row")
+        if m and (limit.min() < 0 or np.any(limit > lo)):
+            raise ValueError("limit must lie in [0, lo]: a history cannot reach an event at or "
+                             "after the query time")
 
     eid = np.zeros((4, m, n), dtype=np.int32)
     nid = np.zeros((4, m, n), dtype=np.int32)
@@ -178,7 +201,7 @@ def precompute_sequences(src0: np.ndarray, dst0: np.ndarray, sign: np.ndarray, t
         u = int(src0[i])
         v = int(dst0[i])
         t = times[i]
-        cut = lo[i]
+        cut = limit[i]
         su, eu = ptr[u], ptr[u + 1]
         pu = su + np.searchsorted(adj_row[su:eu], cut)
         sv, ev = ptr[v], ptr[v + 1]
@@ -266,53 +289,121 @@ def _bte_side(a, sa, b, sb, cp, U, V) -> np.ndarray:
     return (ind * in_cs[..., None] + dir_).astype(np.int16)
 
 
-def _fingerprint(src0, dst0, sign, times, n_nodes: int, history: int) -> str:
+SEQ_FIELDS = ("eid", "nid", "dt", "bte", "cne")
+
+
+def _fingerprint(src0, dst0, sign, times, n_nodes: int, history: int, regime: str = "delay0",
+                 limit: np.ndarray | None = None) -> str:
     h = hashlib.sha256()
     for arr in (src0, dst0, sign, times):
         h.update(np.ascontiguousarray(arr).tobytes())
     h.update(f"{n_nodes}|{history}|{CACHE_VERSION}".encode())
+    if regime != "delay0":  # delay0 keeps the fingerprint of the stream-only cache files
+        h.update(f"|{regime}".encode())
+        h.update(np.ascontiguousarray(limit, dtype=np.int64).tobytes())
     return h.hexdigest()
 
 
+def regime_history_limit(df, c1: int, regime: str) -> np.ndarray | None:
+    """Visibility limits of a regime (``lsp.lag.regime_limits``); None for delay0, whose limit
+    is the strict-before cut ``lo`` that ``precompute_sequences`` uses by default."""
+    if regime == "delay0":
+        return None
+    from .lag import regime_limits  # lazy: lsp.lag imports lightgbm and numba
+    return regime_limits(df["time"].to_numpy(np.int64), c1, regime)
+
+
 def load_or_precompute(ds: str, df, g: dict, n_nodes: int, history: int,
-                       cache_dir: Path) -> tuple[dict, float]:
-    """Cached sequences for a dataset (``data/cache``), rebuilt when the stream or N changes."""
+                       cache_dir: Path, regime: str = "delay0", c1: int | None = None
+                       ) -> tuple[dict, float]:
+    """Cached sequences for a dataset (``data/cache``), rebuilt when the stream or N changes.
+
+    ``regime`` selects the visibility limits (see ``regime_history_limit``); delay0 uses the
+    file ``signdyg_<ds>_N<N>.npz``, other regimes ``signdyg_<ds>_N<N>_<regime>.npz``.
+    """
     src0 = df["src"].to_numpy(np.int64)
     dst0 = df["dst"].to_numpy(np.int64)
     sign = df["sign"].to_numpy(np.int64)
     times = g["times"]
-    fp = _fingerprint(src0, dst0, sign, times, n_nodes, history)
-    path = Path(cache_dir) / f"signdyg_{ds}_N{history}.npz"
+    limit = regime_history_limit(df, c1, regime) if regime != "delay0" else None
+    fp = _fingerprint(src0, dst0, sign, times, n_nodes, history, regime, limit)
+    tag = "" if regime == "delay0" else f"_{regime}"
+    path = Path(cache_dir) / f"signdyg_{ds}_N{history}{tag}.npz"
     if path.exists():
         with np.load(path) as z:
             if str(z["fingerprint"]) == fp:
-                arrays = {k: z[k] for k in ("eid", "nid", "dt", "bte", "cne")}
+                arrays = {k: z[k] for k in SEQ_FIELDS}
                 secs = float(z["precompute_s"])
-                LOG.info("%s: sequences loaded from %s (first built in %.1fs)", ds, path, secs)
+                LOG.info("%s %s: sequences loaded from %s (first built in %.1fs)", ds, regime,
+                         path, secs)
                 return arrays, secs
-        LOG.info("%s: cache %s does not match the stream; rebuilding", ds, path)
-    arrays, secs = precompute_sequences(src0, dst0, sign, times, n_nodes, history)
+        LOG.info("%s %s: cache %s does not match the stream; rebuilding", ds, regime, path)
+    arrays, secs = precompute_sequences(src0, dst0, sign, times, n_nodes, history, limit=limit)
     path.parent.mkdir(parents=True, exist_ok=True)
     np.savez(path, fingerprint=np.array(fp), precompute_s=np.array(secs), **arrays)
-    LOG.info("%s: cached sequences to %s", ds, path)
+    LOG.info("%s %s: cached sequences to %s", ds, regime, path)
     return arrays, secs
 
 
 class _Store:
-    """Precomputed per-event tensors on the training device, gathered by event row."""
+    """Precomputed per-event tensors on the training device, gathered by (regime, event row).
 
-    def __init__(self, arrays: dict, y: np.ndarray, device: str):
-        self.eid = torch.from_numpy(arrays["eid"]).to(device)
-        self.nid = torch.from_numpy(arrays["nid"]).to(device)
-        self.dt = torch.from_numpy(arrays["dt"]).to(device)
-        self.bte = torch.from_numpy(arrays["bte"]).to(device)
-        self.cne = torch.from_numpy(arrays["cne"]).to(device)
+    Each field is one tensor of shape (4, R, *array shape), R = number of regimes in ``names``
+    (regime axis second, so that ``t[:, reg, idx]`` gives (4, B, ...) for per-row regimes).
+    ``arrays`` may be one dict (one regime, named delay0) or a list with one dict per name.
+    """
+
+    def __init__(self, arrays, y: np.ndarray, device: str, names=None):
+        if isinstance(arrays, dict):
+            arrays = [arrays]
+        names = ("delay0",) if names is None else tuple(names)
+        if len(arrays) != len(names):
+            raise ValueError("one set of arrays per regime name")
+        self._alloc(y, device, names, arrays[0])
+        for r, a in enumerate(arrays):
+            self.fill(r, a)
+
+    @classmethod
+    def from_loader(cls, names, loader, y: np.ndarray, device: str) -> "_Store":
+        """Fill the store one regime at a time: ``loader(name)`` returns that regime's arrays,
+        which are released after they are copied, so host memory holds one regime at once."""
+        store = cls.__new__(cls)
+        for r, name in enumerate(names):
+            a = loader(name)
+            if r == 0:
+                store._alloc(y, device, tuple(names), a)
+            store.fill(r, a)
+            del a
+        return store
+
+    def _alloc(self, y, device, names, first: dict) -> None:
+        self.names = tuple(names)
+        self.index = {n: i for i, n in enumerate(self.names)}
+        self.device = device
         self.y = torch.from_numpy(y.astype(np.float32)).to(device)
+        self.t = {}
+        for k in SEQ_FIELDS:
+            a = np.asarray(first[k])
+            shape = (a.shape[0], len(self.names)) + a.shape[1:]
+            dtype = torch.from_numpy(np.empty(0, dtype=a.dtype)).dtype
+            self.t[k] = torch.empty(shape, dtype=dtype, device=device)
 
-    def gather(self, idx: torch.Tensor) -> dict:
-        return {"eid": self.eid[:, idx].long(), "nid": self.nid[:, idx].long(),
-                "dt": self.dt[:, idx], "bte": self.bte[:, idx].float(),
-                "cne": self.cne[:, idx].float()}
+    def fill(self, r: int, arrays: dict) -> None:
+        for k in SEQ_FIELDS:
+            self.t[k][:, r].copy_(torch.from_numpy(np.ascontiguousarray(arrays[k])))
+
+    def gather(self, idx: torch.Tensor, reg: torch.Tensor | None = None) -> dict:
+        """Batch of event rows ``idx``; ``reg`` gives each row's regime index (vectorised
+        advanced indexing, no loop). None means regime 0, which is the only one in a
+        single-regime store."""
+        if reg is None:
+            if len(self.names) != 1:
+                raise ValueError("a store with several regimes needs the regime index")
+            reg = torch.zeros_like(idx)
+        t = self.t
+        return {"eid": t["eid"][:, reg, idx].long(), "nid": t["nid"][:, reg, idx].long(),
+                "dt": t["dt"][:, reg, idx], "bte": t["bte"][:, reg, idx].float(),
+                "cne": t["cne"][:, reg, idx].float()}
 
 
 # ---------------------------------------------------------------------------
@@ -408,9 +499,20 @@ class SignDyG(nn.Module):
 # Training and evaluation
 # ---------------------------------------------------------------------------
 
+def mix_draws(seed: int, epoch: int, n_train: int) -> torch.Tensor:
+    """Regime index (lag.REGIMES order) of each sampled training row for one epoch: drawn with
+    lag.MIX_P from a numpy generator seeded by (seed, epoch), so it does not use torch's RNG."""
+    from .lag import MIX_P  # lazy: lsp.lag imports lightgbm and numba
+    rng = np.random.default_rng([seed, epoch])
+    return torch.from_numpy(rng.choice(len(MIX_P), size=n_train, p=MIX_P)).long()
+
+
 def train_epoch(model, opt, crit, store: _Store, y_tr: np.ndarray, n_train: int, device: str,
-                max_batches: int) -> float:
-    """One epoch: a balanced sample of n_train training rows in random order, in batches of 200."""
+                max_batches: int, reg_draw: torch.Tensor | None = None) -> float:
+    """One epoch: a balanced sample of n_train training rows in random order, in batches of 200.
+
+    reg_draw (--train-delays): the regime index of each sampled position; None for one regime.
+    """
     model.train()
     counts = np.bincount(y_tr, minlength=2).astype(np.float64)
     weights = torch.from_numpy(1.0 / counts[y_tr])
@@ -421,7 +523,8 @@ def train_epoch(model, opt, crit, store: _Store, y_tr: np.ndarray, n_train: int,
         if max_batches and k >= max_batches:
             break
         bi = idx[a:a + BATCH_SIZE].to(device)
-        logit = model(store.gather(bi))
+        ri = None if reg_draw is None else reg_draw[a:a + BATCH_SIZE].to(device)
+        logit = model(store.gather(bi, ri))
         loss = crit(logit, store.y[bi])
         opt.zero_grad()
         loss.backward()
@@ -431,13 +534,16 @@ def train_epoch(model, opt, crit, store: _Store, y_tr: np.ndarray, n_train: int,
 
 
 @torch.no_grad()
-def predict(model, store: _Store, times: np.ndarray, lo: int, hi: int, device: str) -> np.ndarray:
-    """P(sign = +) for rows [lo, hi). History comes from the precomputed strictly-before sequences."""
+def predict(model, store: _Store, times: np.ndarray, lo: int, hi: int, device: str,
+            reg: int = 0) -> np.ndarray:
+    """P(sign = +) for rows [lo, hi) under regime index ``reg`` of the store. History comes from
+    the precomputed sequences of that regime (strictly-before sequences for delay0)."""
     model.eval()
     out = np.empty(hi - lo, dtype=np.float64)
     for a, b in dg.chunks(times, lo, hi):
         idx = torch.arange(a, b, device=device)
-        out[a - lo:b - lo] = torch.sigmoid(model(store.gather(idx))).cpu().numpy()
+        r = torch.full_like(idx, reg)
+        out[a - lo:b - lo] = torch.sigmoid(model(store.gather(idx, r))).cpu().numpy()
     return out
 
 
@@ -445,12 +551,39 @@ def predict(model, store: _Store, times: np.ndarray, lo: int, hi: int, device: s
 # One model, one seed
 # ---------------------------------------------------------------------------
 
-def run_model(ds: str, store: _Store, g: dict, ctx, split: dict, seed: int, args,
-              device: str, out: Path, precompute_s: float) -> list[dict]:
+def _regime_kind_seconds(regime: str) -> tuple[str, float]:
+    """(kind, seconds) of a regime, as dyg_sign labels them: frozen has 0 seconds."""
+    from .lag import DAY, REGIME_DAYS, UNSEEN_DAYS  # lazy: lsp.lag imports lightgbm and numba
+    if regime == "delayfrozen":
+        return "frozen", 0.0
+    return "delay", float({**REGIME_DAYS, **UNSEEN_DAYS}[regime]) * DAY
+
+
+def save_val_predictions(out: Path, ds: str, state: str, model: str, seed: int, p_va, y_va) -> None:
+    """Validation probabilities and labels to ``<out>/preds_val/<ds>_<state>_<model>_s<seed>.npz``."""
+    d = out / "preds_val"
+    d.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(d / f"{ds}_{state}_{model}_s{seed}.npz",
+                        p=np.asarray(p_va, dtype=np.float32), y=np.asarray(y_va).astype(np.int8))
+
+
+def run_model(ds: str, store: _Store, g: dict, ctx, split: dict, seed: int, args, device: str,
+              out: Path, precompute_s: float, load_regime=None) -> list[dict]:
+    """Train one model for one seed and score it under the stream protocol and every regime of
+    ``args.eval_names``.
+
+    store: the training store (delay0 only, or the six REGIMES with --train-delays). A regime the
+    store does not hold is loaded with ``load_regime(name) -> _Store`` and released after use.
+    With --train-delays each training row draws its regime (lag.MIX_P) every epoch, and the
+    checkpoint rule uses the mean over the six regimes of validation AUC and of validation AP.
+    """
     set_random_seed(seed)
     c1, c2, n = split["c1"], split["c2"], split["n"]
     y = g["y"]
-    name = model_name(not args.no_evidence, not args.no_bte) + ("-noPW" if args.no_pos_weight else "")
+    mixed = bool(getattr(args, "train_delays", False))
+    eval_names = list(getattr(args, "eval_names", None) or [])
+    name = (model_name(not args.no_evidence, not args.no_bte)
+            + ("-noPW" if args.no_pos_weight else "") + ("-delay" if mixed else ""))
     model = SignDyG(g["node_raw"], g["edge_raw"], history=args.history,
                     use_evidence=not args.no_evidence, use_bte=not args.no_bte,
                     device=device).to(device)
@@ -465,20 +598,50 @@ def run_model(ds: str, store: _Store, g: dict, ctx, split: dict, seed: int, args
     crit = nn.BCEWithLogitsLoss(pos_weight=torch.tensor(pos_weight, device=device))
     y_tr = y[:c1]
     y_va = y[c1:c2]
+    # regimes the validation metrics are taken over: delay0 alone, or the six of the mixture
+    val_names = list(store.names) if mixed else ["delay0"]
+    if mixed and len(val_names) != 6:
+        raise ValueError("--train-delays needs the six regimes in the training store")
 
+    config = {"dataset": ds, "model": name, "seed": seed, "history": args.history,
+              "epochs": args.epochs, "patience": args.patience,
+              "max_train_batches": args.max_train_batches, "n_train": c1, "c2": c2, "n": n,
+              "pos_weight": round(float(pos_weight), 12), "store": list(store.names),
+              "eval": eval_names, "lr": LR, "batch_size": BATCH_SIZE,
+              "use_evidence": not args.no_evidence, "use_bte": not args.no_bte,
+              "data": g.get("fingerprint")}
+    ck_path = out / f"ckpt_{ds}_{name}_s{seed}.pt"
     best = {"epoch": 0, "state": None}
     best_auc, best_ap = -np.inf, -np.inf
     bad = 0
     fit_s = 0.0
     epochs_run = 0
-    for epoch in range(1, args.epochs + 1):
+    start = 1
+    ck = dg._load_resume(ck_path, config)
+    if ck is not None:  # the model and optimiser are built above, so the loads replace their state
+        model.load_state_dict(ck["model"])
+        opt.load_state_dict(ck["optimizer"])
+        best, bad, fit_s = ck["best"], ck["bad"], ck["fit_s"]
+        best_auc, best_ap = ck["best_auc"], ck["best_ap"]
+        epochs_run = ck["epoch"]
+        start = args.epochs + 1 if ck["stopped"] else ck["epoch"] + 1
+        dg._set_rng_state(ck["rng"])  # after every draw made while building the model
+        LOG.info("%s %s seed=%d: resumed from %s after epoch %d%s", ds, name, seed, ck_path,
+                 ck["epoch"], " (stopped)" if ck["stopped"] else "")
+
+    for epoch in range(start, args.epochs + 1):
         t0 = time.perf_counter()
-        train_loss = train_epoch(model, opt, crit, store, y_tr, c1, device, args.max_train_batches)
+        draw = mix_draws(seed, epoch, c1) if mixed else None
+        train_loss = train_epoch(model, opt, crit, store, y_tr, c1, device, args.max_train_batches,
+                                 draw)
         train_s = time.perf_counter() - t0
         fit_s += train_s
-        p_va = predict(model, store, g["times"], c1, c2, device)
-        auc = dg._auc(y_va, p_va)
-        ap = float(average_precision_score(y_va, p_va)) if len(np.unique(y_va)) > 1 else 0.0
+        preds = [predict(model, store, g["times"], c1, c2, device, reg=store.index[r])
+                 for r in val_names]
+        aucs = [dg._auc(y_va, p) for p in preds]
+        aps = [float(average_precision_score(y_va, p)) if len(np.unique(y_va)) > 1 else 0.0
+               for p in preds]
+        auc, ap = float(np.mean(aucs)), float(np.mean(aps))
         # Pareto checkpointing (Section 4.1): keep only if both metrics are no worse than the
         # best values seen in earlier epochs. The best values are then updated.
         # ASSUMPTION: "best values observed so far" are the metrics of the last kept checkpoint
@@ -488,24 +651,33 @@ def run_model(ds: str, store: _Store, g: dict, ctx, split: dict, seed: int, args
             best = {"epoch": epoch, "auc": auc, "ap": ap,
                     "state": {k: v.detach().clone() for k, v in model.state_dict().items()}}
             bad = 0
+            best_auc, best_ap = auc, ap
         else:
             bad += 1
-        if keep:
-            best_auc, best_ap = auc, ap
         epochs_run = epoch
+        stopped = bad >= args.patience
         LOG.info("%s %s seed=%d epoch %d: train loss %.4f, val AUC %.4f, val AP %.4f, kept=%s, "
-                 "train %.1fs", ds, name, seed, epoch, train_loss, auc, ap, keep, train_s)
-        if bad >= args.patience:
+                 "train %.1fs%s", ds, name, seed, epoch, train_loss, auc, ap, keep, train_s,
+                 f" (mean of {len(val_names)} regimes)" if mixed else "")
+        # resume file after every epoch: model, optimiser, best state, counters and all RNGs
+        dg._save_resume(ck_path, {
+            "version": dg.RESUME_VERSION, "config": config, "epoch": epoch, "stopped": stopped,
+            "model": dg._to_cpu(model.state_dict()), "optimizer": dg._to_cpu(opt.state_dict()),
+            "best": dg._to_cpu(best), "bad": bad, "best_auc": best_auc, "best_ap": best_ap,
+            "fit_s": fit_s, "rng": dg._rng_state()})
+        if stopped:
             LOG.info("%s %s seed=%d: early stop after epoch %d", ds, name, seed, epoch)
             break
 
     model.load_state_dict(best["state"])
-    p_va = predict(model, store, g["times"], c1, c2, device)
-    p_te = predict(model, store, g["times"], c2, n, device)
-    val_auc = dg._auc(y_va, p_va)
+    preds = [predict(model, store, g["times"], c1, c2, device, reg=store.index[r])
+             for r in val_names]
+    val_auc = float(np.mean([dg._auc(y_va, p) for p in preds]))
     if abs(val_auc - best["auc"]) > 1e-4:
         LOG.warning("%s %s seed=%d: restored val AUC %.6f differs from kept %.6f", ds, name,
                     seed, val_auc, best["auc"])
+    p_va = predict(model, store, g["times"], c1, c2, device, reg=store.index["delay0"])
+    p_te = predict(model, store, g["times"], c2, n, device, reg=store.index["delay0"])
 
     hyper = {"backbone": name, "state": STATE, "history": args.history, "channel_dim": CHANNEL_DIM,
              "num_layers": NUM_LAYERS, "num_heads": NUM_HEADS, "dropout": DROPOUT,
@@ -516,14 +688,48 @@ def run_model(ds: str, store: _Store, g: dict, ctx, split: dict, seed: int, args
              "use_bte": not args.no_bte, "node_feat_dim": NODE_DIM, "time_feat_dim": TIME_DIM,
              "edge_feat": "[sign, 1.0]", "precompute_s": round(precompute_s, 3),
              "device": device}
+    if mixed:
+        from .lag import MIX_P, REGIMES  # lazy
+        hyper["train_delays"] = list(REGIMES)
+        hyper["mix_p"] = [float(p) for p in MIX_P]
+    if eval_names:
+        hyper["eval_delays"] = eval_names
     masks = subset_masks(ctx)
     rows = score_rows(ctx, p_va, p_te, masks, ds, name, hyper, fit_s)
     if args.save_preds:
         save_predictions(out, ds, STATE, name, seed, p_te, ctx.y01[ctx.te], masks)
+        save_val_predictions(out, ds, STATE, name, seed, p_va, ctx.y01[ctx.va])
     r = rows[0]
     LOG.info("RESULT %s %-22s seed=%d auc=%.4f macro_f1=%.4f f1_neg=%.4f brier=%.4f "
              "best_epoch=%d fit=%.1fs", ds, name, seed, r["auc"], r["macro_f1"], r["f1_neg"],
              r["brier"], best["epoch"], fit_s)
+
+    # observation-delay regimes: the kept checkpoint under each regime's sequences
+    for regime in eval_names:
+        if regime == "delay0":
+            p_va_r, p_te_r = p_va, p_te  # delay0 is the stream protocol
+        else:
+            if regime in store.index:
+                s, k = store, store.index[regime]
+            else:
+                s, k = load_regime(regime), 0
+            p_va_r = predict(model, s, g["times"], c1, c2, device, reg=k)
+            p_te_r = predict(model, s, g["times"], c2, n, device, reg=k)
+            if s is not store:
+                del s
+        kind, secs = _regime_kind_seconds(regime)
+        ctx_r = copy.copy(ctx)
+        ctx_r.state = regime
+        hyper_r = {**hyper, "state": regime, "regime": regime, "regime_kind": kind,
+                   "delay_s": secs}
+        rows_r = score_rows(ctx_r, p_va_r, p_te_r, masks, ds, name, hyper_r, fit_s)
+        rows += rows_r
+        if args.save_preds:
+            save_predictions(out, ds, regime, name, seed, p_te_r, ctx.y01[ctx.te], masks)
+            save_val_predictions(out, ds, regime, name, seed, p_va_r, ctx.y01[ctx.va])
+        LOG.info("RESULT %s %-22s state=%s seed=%d auc=%.4f macro_f1=%.4f brier=%.4f",
+                 ds, name, regime, seed, rows_r[0]["auc"], rows_r[0]["macro_f1"],
+                 rows_r[0]["brier"])
     return rows
 
 
@@ -541,7 +747,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--device", default="cpu", help="cpu, cuda or cuda:N")
     p.add_argument("--out", default="results/dyg_signdyg", help="output directory")
     p.add_argument("--save-preds", action="store_true",
-                   help="save test probabilities and masks to <out>/preds/ (as run_stream does)")
+                   help="save test probabilities and masks to <out>/preds/, and validation "
+                        "probabilities to <out>/preds_val/ (as run_stream does)")
     p.add_argument("--history", type=int, default=HISTORY,
                    help="N: events per sequence (ASSUMPTION: 32, see module docstring)")
     p.add_argument("--epochs", type=int, default=MAX_EPOCHS, help="maximum epochs")
@@ -556,7 +763,41 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--max-train-batches", type=int, default=0,
                    help="smoke tests only: train on at most K batches per epoch (0 = all)")
     p.add_argument("--cache-dir", default=str(CACHE_DIR), help="precomputed sequences")
+    p.add_argument("--eval-delays", nargs="+", default=None, metavar="D",
+                   help="after training, evaluate the kept checkpoint under these regimes: days "
+                        "or 'frozen' (e.g. 0 1 7 30 90 frozen); rows are named delay<D> / "
+                        "delayfrozen, in addition to the stream row")
+    p.add_argument("--train-delays", action="store_true",
+                   help="train on the mixture of the six regimes (lag.MIX_P, drawn per training "
+                        "row and epoch); model name gets the suffix -delay")
     return p.parse_args(argv)
+
+
+def _eval_names(tokens) -> list[str]:
+    """Regime names for --eval-delays tokens, in order, without duplicates."""
+    from .lag import ALL_REGIMES  # lazy: lsp.lag imports lightgbm and numba
+    names = []
+    for tok in tokens or []:
+        t = str(tok).strip().lower()
+        if t == "frozen":
+            name = "delayfrozen"
+        else:
+            try:
+                days = int(t)
+            except ValueError:
+                raise SystemExit(f"bad delay {tok!r}: whole days or 'frozen'") from None
+            name = f"delay{days}"
+        if name not in ALL_REGIMES:
+            raise SystemExit(f"unknown delay {tok!r}; choose from {', '.join(ALL_REGIMES)}")
+        if name in names:
+            raise SystemExit(f"duplicate delay {tok!r}")
+        names.append(name)
+    return names
+
+
+def _stream_fingerprint(df, n_nodes: int, history: int, times: np.ndarray) -> str:
+    return _fingerprint(df["src"].to_numpy(np.int64), df["dst"].to_numpy(np.int64),
+                        df["sign"].to_numpy(np.int64), times, n_nodes, history)
 
 
 def main(argv=None) -> int:
@@ -567,6 +808,17 @@ def main(argv=None) -> int:
     datasets = resolve_datasets(args.dataset)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    eval_names = _eval_names(args.eval_delays)
+    if args.train_delays:
+        from .lag import REGIMES  # lazy
+        train_names = list(REGIMES)
+        if not eval_names:  # the mixture model is meant for the six regimes
+            eval_names = list(REGIMES)
+            LOG.info("--train-delays without --eval-delays: evaluating all six regimes")
+    else:
+        train_names = ["delay0"]
+    args.eval_names = eval_names
+    cache_dir = Path(args.cache_dir)
 
     rows: list[dict] = []
     for ds in datasets:
@@ -577,13 +829,26 @@ def main(argv=None) -> int:
         graph_s = time.perf_counter() - t0
         LOG.info("%s: %d events, %d nodes, cuts=(%d, %d), graph built in %.2fs", ds, split["n"],
                  n_nodes, split["c1"], split["c2"], graph_s)
-        arrays, precompute_s = load_or_precompute(ds, df, g, n_nodes, args.history,
-                                                  Path(args.cache_dir))
-        store = _Store(arrays, g["y"], device)
+        g["fingerprint"] = _stream_fingerprint(df, n_nodes, args.history, g["times"])
+        secs_by_regime: dict[str, float] = {}
+
+        def loader(regime: str) -> dict:
+            arrays, secs = load_or_precompute(ds, df, g, n_nodes, args.history, cache_dir,
+                                              regime=regime, c1=split["c1"])
+            secs_by_regime[regime] = secs
+            return arrays
+
+        def load_regime(regime: str) -> _Store:
+            return _Store.from_loader([regime], loader, g["y"], device)
+
+        store = _Store.from_loader(train_names, loader, g["y"], device)
+        precompute_s = secs_by_regime["delay0"]
+        LOG.info("%s: store on %s holds %s", ds, device, ", ".join(store.names))
         for seed in args.seeds:
             ctx = dg.make_ctx(df, n_nodes, split, seed, graph_s)
             dg.check_reference(ds, ctx.y01[ctx.te], subset_masks(ctx))
-            rows += run_model(ds, store, g, ctx, split, seed, args, device, out, precompute_s)
+            rows += run_model(ds, store, g, ctx, split, seed, args, device, out, precompute_s,
+                              load_regime)
         del store
 
     if not rows:
