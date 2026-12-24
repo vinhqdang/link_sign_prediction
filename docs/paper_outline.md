@@ -2,7 +2,7 @@
 
 The manuscript is in `paper/` (`stale-evidence.tex`, sections, tables, figures). This outline replaces the earlier plan, in which the evaluation audit was the main contribution; `docs/paper_plan.md` keeps that plan for reference.
 
-**Working title:** Predicting Trust from Stale Evidence: Observation Delay in Dynamic Signed Networks
+**Working title:** Predicting Link Signs from Stale Evidence: Observation Delay in Dynamic Signed Networks
 
 **Question.** How much accuracy does link sign prediction lose when the predictor sees events only after a delay, and how much of the loss can training recover?
 

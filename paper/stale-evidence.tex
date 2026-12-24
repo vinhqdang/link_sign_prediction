@@ -1,8 +1,9 @@
-\documentclass[manuscript,screen,nonacm]{acmart}
+\documentclass[manuscript,screen,review]{acmart}
 \usepackage{booktabs,multirow,graphicx,amsmath,amsthm,algorithm,algpseudocode,microtype,tikz}
 \input{figures/tikzstyle}
 \usepackage[section]{placeins}
 \setcopyright{none}\settopmatter{printacmref=false}
+\acmJournal{TKDD}
 \newcommand{\lag}{\textsc{LagBoost}}
 \newcommand{\fresh}{\textsc{FreshBoost}}
 \newcommand{\E}{\mathbb{E}}
@@ -16,7 +17,7 @@
 \input{numbers_rev}
 \input{numbers_rev2}
 \begin{document}
-\title{Predicting Trust from Stale Evidence: Observation Delay in Dynamic Signed Networks}
+\title{Predicting Link Signs from Stale Evidence: Observation Delay in Dynamic Signed Networks}
 \author{Quang-Vinh Dang}
 \orcid{0000-0002-3877-8024}
 \email{vinh.dq4@buv.edu.vn}
@@ -24,6 +25,28 @@
 \begin{abstract}
 \input{sections/abstract}
 \end{abstract}
+\begin{CCSXML}
+<ccs2012>
+<concept>
+<concept_id>10002951.10003227.10003351</concept_id>
+<concept_desc>Information systems~Data mining</concept_desc>
+<concept_significance>500</concept_significance>
+</concept>
+<concept>
+<concept_id>10002951.10003260.10003282.10003292</concept_id>
+<concept_desc>Information systems~Social networks</concept_desc>
+<concept_significance>300</concept_significance>
+</concept>
+<concept>
+<concept_id>10010147.10010257</concept_id>
+<concept_desc>Computing methodologies~Machine learning</concept_desc>
+<concept_significance>300</concept_significance>
+</concept>
+</ccs2012>
+\end{CCSXML}
+\ccsdesc[500]{Information systems~Data mining}
+\ccsdesc[300]{Information systems~Social networks}
+\ccsdesc[300]{Computing methodologies~Machine learning}
 \keywords{signed networks, link sign prediction, temporal graphs, observation delay, distribution shift, evaluation}
 \maketitle
 \input{sections/intro}
