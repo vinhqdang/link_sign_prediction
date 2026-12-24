@@ -19,10 +19,14 @@ RG = {"delay0": "Zero", "delay1": "One", "delay7": "Seven", "delay30": "Thirty",
 def main():
     d, c = pd.read_csv(R / "decomp.csv"), pd.read_csv(R / "coldstart.csv")
     out = []
+    # differences in the text are those of the tables with intervals: seed-averaged predictions
+    s = pd.read_csv(R / "resampling.csv")
+    s = s[s.scheme == "two-way"].set_index(["quantity", "dataset", "state"])["diff"]
     for r in d.itertuples():
         k = DS[r.dataset] + RG[r.regime]
-        out += [f"\\newcommand{{\\auclagGain{k}}}{{{r.auc_recovered:.3f}}}",
-                f"\\newcommand{{\\aucdropFresh{k}}}{{{r.auc_fresh_drop:.3f}}}"]
+        drop = s.get(("drop", r.dataset, r.regime), 0.0)
+        out += [f"\\newcommand{{\\auclagGain{k}}}{{{s['lag-fresh', r.dataset, r.regime]:.3f}}}",
+                f"\\newcommand{{\\aucdropFresh{k}}}{{{drop:.3f}}}"]
     for r in c.itertuples():
         k = DS[r.dataset] + RG[r.regime]
         out += [f"\\newcommand{{\\coldDst{k}}}{{{100 * r.share_no_visible_dst:.0f}}}",

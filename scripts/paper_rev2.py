@@ -181,7 +181,7 @@ def resample(com):
                               ("SignDyG-reimpl", "SignDyG"), ("SignDyG-reimpl-noPW", "SignDyG (no class weight)"))]
     L = [r"\begin{table}[!ht]\centering\scriptsize\setlength{\tabcolsep}{3pt}",
          r"\caption{Main comparisons under four resampling schemes: difference in AUC on seed-averaged predictions and 95\% intervals "
-         r"(unadjusted). Two-way: sources and targets, the scheme used in the paper. Either role: every node once, for both roles. "
+         r"(unadjusted; 1000 draws for the two-way scheme, 2000 for the others). Two-way: sources and targets, the scheme used in the paper. Either role: every node once, for both roles. "
          r"Target: target nodes only; on Wiki-RfA these are the candidates, so whole elections are resampled. Seven days: blocks of "
          r"time.}\label{tab:resample}",
          r"\begin{tabular}{lrrrrr}\toprule",
