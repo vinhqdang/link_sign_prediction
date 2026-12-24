@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-NAMES = re.compile(r"vinh|\bdat le\b|ngoc dinh|buv\.edu|british university vietnam|dqvinh|\brmit\b|0000-0002-3877", re.I)
+NAMES = re.compile(r"vinh|\bdat le\b|ngoc dinh|buv\.edu|british university vietnam|dqvinh|\brmit\b|0000-0002-3877|0009-0005-5038|0000-0003-4026|uef\.edu|maeducation|millennia education", re.I)
 CODE = ["lsp", "scripts", "tests", "results", "docs/lag_protocol.md", "docs/protocol_audit.md",
         "requirements.txt", "LICENSE", "README.md"]
 AUTHORS = r"""\newcommand{\codeavailable}{are provided to the reviewers as supplementary material and will be made public on acceptance.}
